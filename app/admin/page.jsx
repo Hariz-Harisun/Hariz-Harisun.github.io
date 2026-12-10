@@ -622,8 +622,15 @@ export default function AdminPage() {
                   <span className="text-xs text-gray-500">Supports Markdown & GitHub Flavored Markdown</span>
                 </div>
                 {previewMode ? (
-                  <div className="w-full bg-gray-950 border border-gray-800 rounded-lg p-6 min-h-[400px] prose prose-invert max-w-none text-gray-200 overflow-y-auto">
-                    <pre className="whitespace-pre-wrap font-sans">{formContent}</pre>
+                  <div className="w-full bg-gray-950 border border-gray-800 rounded-lg p-6 min-h-[400px] prose prose-invert max-w-none text-gray-200 overflow-y-auto space-y-4">
+                    {formContent.split('\n').map((line, idx) => {
+                      if (line.startsWith('# ')) return <h1 key={idx} className="text-3xl font-bold text-white mt-4">{line.replace('# ', '')}</h1>;
+                      if (line.startsWith('## ')) return <h2 key={idx} className="text-2xl font-bold text-white mt-3">{line.replace('## ', '')}</h2>;
+                      if (line.startsWith('### ')) return <h3 key={idx} className="text-xl font-bold text-white mt-2">{line.replace('### ', '')}</h3>;
+                      if (line.startsWith('- ')) return <li key={idx} className="list-disc ml-6">{line.replace('- ', '')}</li>;
+                      if (line.trim() === '') return <div key={idx} className="h-2"></div>;
+                      return <p key={idx} className="leading-relaxed text-gray-300">{line}</p>;
+                    })}
                   </div>
                 ) : (
                   <textarea
