@@ -1,0 +1,615 @@
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import { 
+  FiFileText, FiPlus, FiEdit2, FiTrash2, FiCheckCircle, FiXCircle, 
+  FiLock, FiUnlock, FiRefreshCw, FiSearch, FiArrowLeft, FiLogOut, FiEye, FiSettings 
+} from 'react-icons/fi';
+
+export default function AdminPage() {
+  const [secretKey, setSecretKey] = useState(() => typeof window !== 'undefined' ? localStorage.getItem('hariz_cms_secret') || '' : '');
+  const [apiUrl, setApiUrl] = useState(() => typeof window !== 'undefined' ? localStorage.getItem('hariz_cms_api') || 'http://localhost:4000' : 'http://localhost:4000');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+
+  const [posts, setPosts] = useState([]);
+  const [view, setView] = useState('dashboard'); // 'dashboard', 'list', 'editor'
+  const [currentPost, setCurrentPost] = useState(null);
+  const [isEditing, setIsEditing] = useState(false);
+
+  // Editor form state
+  const [formTitle, setFormTitle] = useState('');
+  const [formSlug, setFormSlug] = useState('');
+  const [formDescription, setFormDescription] = useState('');
+  const [formCategory, setFormCategory] = useState('Technology');
+  const [formTags, setFormTags] = useState('');
+  const [formCoverImage, setFormCoverImage] = useState('');
+  const [formContent, setFormContent] = useState('');
+  const [formPublished, setFormPublished] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
+
+  // Filters
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  const verifyAndLogin = useCallback(async (key, url) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch(`${url}/api/v1/blog`, {
+        headers: {
+          'Authorization': `Bearer ${key}`
+        }
+      });
+      const data = await res.json();
+      if (res.ok || data.success) {
+        setIsAuthenticated(true);
+        localStorage.setItem('hariz_cms_secret', key);
+        localStorage.setItem('hariz_cms_api', url);
+        setPosts(data.data || []);
+        setView('dashboard');
+      } else {
+        setError(data.message || 'Authentication failed');
+      }
+    } catch (err) {
+      setError(`Failed to connect to API at ${url}. Ensure server is running.`);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (secretKey) {
+      verifyAndLogin(secretKey, apiUrl);
+    }
+  }, [secretKey, apiUrl, verifyAndLogin]);
+
+  const handleLoginSubmit = (e) => {
+    e.preventDefault();
+    verifyAndLogin(secretKey, apiUrl);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('hariz_cms_secret');
+    setIsAuthenticated(false);
+    setSecretKey('');
+  };
+
+  const fetchPosts = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${apiUrl}/api/v1/blog`);
+      const data = await res.json();
+      if (data.success) {
+        setPosts(data.data || []);
+      }
+    } catch (err) {
+      setError('Failed to fetch posts');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateNew = () => {
+    setIsEditing(false);
+    setCurrentPost(null);
+    setFormTitle('');
+    setFormSlug('');
+    setFormDescription('');
+    setFormCategory('Technology');
+    setFormTags('Next.js, Web Development');
+    setFormCoverImage('');
+    setFormContent('# Introduction\n\nWrite your blog content here...');
+    setFormPublished(false);
+    setView('editor');
+  };
+
+  const handleEditPost = (post) => {
+    setIsEditing(true);
+    setCurrentPost(post);
+    setFormTitle(post.title || '');
+    setFormSlug(post.slug || '');
+    setFormDescription(post.description || '');
+    setFormCategory(post.category || 'Technology');
+    setFormTags(Array.isArray(post.tags) ? post.tags.join(', ') : (post.tags || ''));
+    setFormCoverImage(post.coverImage || '');
+    setFormContent(post.content || '');
+    setFormPublished(post.published || false);
+    setView('editor');
+  };
+
+  const handleSavePost = async (shouldPublish) => {
+    setLoading(true);
+    setError('');
+    setSuccessMessage('');
+
+    const payload = {
+      title: formTitle,
+      slug: formSlug || undefined,
+      description: formDescription,
+      category: formCategory,
+      tags: formTags.split(',').map(t => t.trim()).filter(Boolean),
+      coverImage: formCoverImage,
+      content: formContent,
+      published: shouldPublish !== undefined ? shouldPublish : formPublished
+    };
+
+    try {
+      let url = `${apiUrl}/api/v1/blog`;
+      let method = 'POST';
+
+      if (isEditing && currentPost) {
+        url = `${apiUrl}/api/v1/blog/${currentPost.slug}`;
+        method = 'PUT';
+      }
+
+      const res = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${secretKey}`
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSuccessMessage(data.message || 'Saved successfully!');
+        await fetchPosts();
+        setTimeout(() => {
+          setView('list');
+          setSuccessMessage('');
+        }, 1200);
+      } else {
+        setError(data.message || 'Failed to save post');
+      }
+    } catch (err) {
+      setError(err.message || 'Network error while saving');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeletePost = async (slug) => {
+    if (!confirm(`Are you sure you want to delete post "${slug}"?`)) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`${apiUrl}/api/v1/blog/${slug}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${secretKey}`
+        }
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSuccessMessage('Post deleted successfully');
+        await fetchPosts();
+      } else {
+        setError(data.message || 'Failed to delete');
+      }
+    } catch (err) {
+      setError('Error deleting post');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleTogglePublish = async (post) => {
+    const action = post.published ? 'unpublish' : 'publish';
+    setLoading(true);
+    try {
+      const res = await fetch(`${apiUrl}/api/v1/blog/${post.slug}/${action}`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${secretKey}`
+        }
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        await fetchPosts();
+      } else {
+        setError(data.message || 'Failed to update status');
+      }
+    } catch (err) {
+      setError('Error toggling publish status');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isAuthenticated) {
+    return (
+      <main className="min-h-screen bg-gray-950 text-gray-100 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-gray-900 border border-gray-800 rounded-xl p-8 shadow-2xl">
+          <div className="flex items-center gap-3 mb-6">
+            <FiLock className="text-indigo-400 text-2xl" />
+            <h1 className="text-2xl font-bold tracking-tight">CMS Admin Access</h1>
+          </div>
+          {error && (
+            <div className="bg-red-950/50 border border-red-800 text-red-200 px-4 py-3 rounded-lg mb-6 text-sm">
+              {error}
+            </div>
+          )}
+          <form onSubmit={handleLoginSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-gray-400 uppercase mb-1">API Endpoint URL</label>
+              <input
+                type="text"
+                value={apiUrl}
+                onChange={(e) => setApiUrl(e.target.value)}
+                className="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-gray-200"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-400 uppercase mb-1">Admin Secret Key (Bearer Token)</label>
+              <input
+                type="password"
+                value={secretKey}
+                onChange={(e) => setSecretKey(e.target.value)}
+                placeholder="Enter admin secret key"
+                className="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-gray-200"
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2.5 rounded-lg transition-colors text-sm flex items-center justify-center gap-2"
+            >
+              {loading ? <FiRefreshCw className="animate-spin" /> : <FiUnlock />}
+              Access CMS Dashboard
+            </button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
+  const publishedCount = posts.filter(p => p.published).length;
+  const draftCount = posts.filter(p => !p.published).length;
+  const filteredPosts = posts.filter(p => {
+    const matchesSearch = p.title.toLowerCase().includes(searchTerm.toLowerCase()) || p.slug.toLowerCase().includes(searchTerm.toLowerCase());
+    if (statusFilter === 'published') return matchesSearch && p.published;
+    if (statusFilter === 'draft') return matchesSearch && !p.published;
+    return matchesSearch;
+  });
+
+  return (
+    <div className="min-h-screen bg-gray-950 text-gray-100 flex flex-col">
+      {/* Top Navbar */}
+      <header className="border-b border-gray-800 bg-gray-900/50 backdrop-blur sticky top-0 z-30 px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <h1 className="text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">
+            Hariz CMS & Blog Publishing
+          </h1>
+          <nav className="flex items-center gap-2 ml-6">
+            <button
+              onClick={() => setView('dashboard')}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${view === 'dashboard' ? 'bg-gray-800 text-indigo-400' : 'text-gray-400 hover:text-gray-200'}`}
+            >
+              Dashboard
+            </button>
+            <button
+              onClick={() => { setView('list'); fetchPosts(); }}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${view === 'list' ? 'bg-gray-800 text-indigo-400' : 'text-gray-400 hover:text-gray-200'}`}
+            >
+              Articles ({posts.length})
+            </button>
+          </nav>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => { fetchPosts(); }}
+            className="p-2 text-gray-400 hover:text-gray-200 bg-gray-900 border border-gray-800 rounded-lg transition-colors"
+            title="Refresh Data"
+          >
+            <FiRefreshCw className={loading ? 'animate-spin' : ''} />
+          </button>
+          <a
+            href="/"
+            target="_blank"
+            className="px-3 py-1.5 bg-gray-900 border border-gray-800 rounded-lg text-sm text-gray-300 hover:text-white transition-colors"
+          >
+            View Portfolio ↗
+          </a>
+          <button
+            onClick={handleLogout}
+            className="px-3 py-1.5 bg-red-950/40 border border-red-900/50 rounded-lg text-sm text-red-300 hover:bg-red-900/50 transition-colors flex items-center gap-1.5"
+          >
+            <FiLogOut /> Logout
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="flex-1 max-w-7xl w-full mx-auto p-6">
+        {error && (
+          <div className="bg-red-950/50 border border-red-800 text-red-200 px-4 py-3 rounded-lg mb-6 text-sm flex items-center justify-between">
+            <span>{error}</span>
+            <button onClick={() => setError('')} className="text-red-400 hover:text-red-200 font-bold">×</button>
+          </div>
+        )}
+        {successMessage && (
+          <div className="bg-green-950/50 border border-green-800 text-green-200 px-4 py-3 rounded-lg mb-6 text-sm flex items-center justify-between">
+            <span>{successMessage}</span>
+            <button onClick={() => setSuccessMessage('')} className="text-green-400 hover:text-green-200 font-bold">×</button>
+          </div>
+        )}
+
+        {/* Dashboard View */}
+        {view === 'dashboard' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
+                <div className="flex items-center justify-between text-gray-400 mb-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider">Total Articles</span>
+                  <FiFileText className="text-indigo-400 text-xl" />
+                </div>
+                <div className="text-3xl font-bold text-gray-100">{posts.length}</div>
+              </div>
+              <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
+                <div className="flex items-center justify-between text-gray-400 mb-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider">Published</span>
+                  <FiCheckCircle className="text-green-400 text-xl" />
+                </div>
+                <div className="text-3xl font-bold text-gray-100">{publishedCount}</div>
+              </div>
+              <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
+                <div className="flex items-center justify-between text-gray-400 mb-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider">Drafts</span>
+                  <FiXCircle className="text-amber-400 text-xl" />
+                </div>
+                <div className="text-3xl font-bold text-gray-100">{draftCount}</div>
+              </div>
+            </div>
+
+            <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-lg font-semibold">Quick Actions</h2>
+                <button
+                  onClick={handleCreateNew}
+                  className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+                >
+                  <FiPlus /> New Article
+                </button>
+              </div>
+              <p className="text-sm text-gray-400">
+                Manage your blog posts, publish drafts, update content, or create new posts via REST API and CMS. All changes automatically commit to GitHub and trigger deployment.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Article List View */}
+        {view === 'list' && (
+          <div className="space-y-6">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="flex items-center gap-3 w-full md:w-auto flex-1">
+                <div className="relative w-full md:w-80">
+                  <FiSearch className="absolute left-3 top-3 text-gray-500" />
+                  <input
+                    type="text"
+                    placeholder="Search articles..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full bg-gray-900 border border-gray-800 rounded-lg pl-9 pr-4 py-2 text-sm focus:outline-none focus:border-indigo-500 text-gray-200"
+                  />
+                </div>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="bg-gray-900 border border-gray-800 rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="all">All Status</option>
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                </select>
+              </div>
+              <button
+                onClick={handleCreateNew}
+                className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 whitespace-nowrap"
+              >
+                <FiPlus /> New Article
+              </button>
+            </div>
+
+            <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-gray-800 text-xs font-semibold text-gray-400 uppercase bg-gray-900/50">
+                      <th className="p-4">Title</th>
+                      <th className="p-4">Category</th>
+                      <th className="p-4">Status</th>
+                      <th className="p-4">Date</th>
+                      <th className="p-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-800 text-sm">
+                    {filteredPosts.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="p-8 text-center text-gray-500">
+                          No articles found.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredPosts.map((post) => (
+                        <tr key={post.slug} className="hover:bg-gray-850/50 transition-colors">
+                          <td className="p-4 font-medium text-gray-200">
+                            <div>{post.title}</div>
+                            <div className="text-xs text-gray-500 font-mono">/{post.slug}</div>
+                          </td>
+                          <td className="p-4 text-gray-400">{post.category}</td>
+                          <td className="p-4">
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ${post.published ? 'bg-green-950/60 text-green-400 border border-green-900/50' : 'bg-amber-950/60 text-amber-400 border border-amber-900/50'}`}>
+                              {post.published ? <FiCheckCircle /> : <FiXCircle />}
+                              {post.published ? 'Published' : 'Draft'}
+                            </span>
+                          </td>
+                          <td className="p-4 text-gray-400 text-xs">{post.publishedAt}</td>
+                          <td className="p-4 text-right space-x-2">
+                            <button
+                              onClick={() => handleTogglePublish(post)}
+                              className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-xs font-medium text-gray-300 transition-colors"
+                              title={post.published ? 'Unpublish' : 'Publish'}
+                            >
+                              {post.published ? 'Unpublish' : 'Publish'}
+                            </button>
+                            <button
+                              onClick={() => handleEditPost(post)}
+                              className="p-1.5 bg-gray-800 hover:bg-indigo-600 rounded-lg text-gray-300 hover:text-white transition-colors"
+                              title="Edit"
+                            >
+                              <FiEdit2 />
+                            </button>
+                            <button
+                              onClick={() => handleDeletePost(post.slug)}
+                              className="p-1.5 bg-gray-800 hover:bg-red-600 rounded-lg text-gray-300 hover:text-white transition-colors"
+                              title="Delete"
+                            >
+                              <FiTrash2 />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Article Editor View */}
+        {view === 'editor' && (
+          <div className="space-y-6 max-w-5xl mx-auto">
+            <div className="flex items-center justify-between">
+              <button
+                onClick={() => setView('list')}
+                className="text-sm text-gray-400 hover:text-white flex items-center gap-2 transition-colors"
+              >
+                <FiArrowLeft /> Back to Articles
+              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPreviewMode(!previewMode)}
+                  className="px-3 py-1.5 bg-gray-900 border border-gray-800 rounded-lg text-sm text-gray-300 hover:text-white transition-colors flex items-center gap-1.5"
+                >
+                  <FiEye /> {previewMode ? 'Edit Mode' : 'Preview'}
+                </button>
+                <button
+                  onClick={() => handleSavePost(false)}
+                  disabled={loading}
+                  className="px-4 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg text-sm font-medium transition-colors"
+                >
+                  Save as Draft
+                </button>
+                <button
+                  onClick={() => handleSavePost(true)}
+                  disabled={loading}
+                  className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+                >
+                  {loading && <FiRefreshCw className="animate-spin" />}
+                  Publish Post
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-gray-400 uppercase mb-1">Title</label>
+                  <input
+                    type="text"
+                    value={formTitle}
+                    onChange={(e) => setFormTitle(e.target.value)}
+                    placeholder="Article title..."
+                    className="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-gray-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-400 uppercase mb-1">Slug (URL friendly)</label>
+                  <input
+                    type="text"
+                    value={formSlug}
+                    onChange={(e) => setFormSlug(e.target.value)}
+                    placeholder="auto-generated-from-title"
+                    className="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-gray-200 font-mono text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-gray-400 uppercase mb-1">Category</label>
+                  <input
+                    type="text"
+                    value={formCategory}
+                    onChange={(e) => setFormCategory(e.target.value)}
+                    className="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-gray-200"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-medium text-gray-400 uppercase mb-1">Tags (comma separated)</label>
+                  <input
+                    type="text"
+                    value={formTags}
+                    onChange={(e) => setFormTags(e.target.value)}
+                    placeholder="Next.js, React, Cloud"
+                    className="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-gray-200"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-gray-400 uppercase mb-1">Description / Summary</label>
+                <textarea
+                  value={formDescription}
+                  onChange={(e) => setFormDescription(e.target.value)}
+                  rows={2}
+                  placeholder="Brief description for SEO and article cards..."
+                  className="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-gray-200 resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-gray-400 uppercase mb-1">Cover Image URL</label>
+                <input
+                  type="text"
+                  value={formCoverImage}
+                  onChange={(e) => setFormCoverImage(e.target.value)}
+                  placeholder="https://images.unsplash.com/..."
+                  className="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-gray-200"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-medium text-gray-400 uppercase">Markdown Content</label>
+                  <span className="text-xs text-gray-500">Supports Markdown & GitHub Flavored Markdown</span>
+                </div>
+                {previewMode ? (
+                  <div className="w-full bg-gray-950 border border-gray-800 rounded-lg p-6 min-h-[400px] prose prose-invert max-w-none text-gray-200 overflow-y-auto">
+                    <pre className="whitespace-pre-wrap font-sans">{formContent}</pre>
+                  </div>
+                ) : (
+                  <textarea
+                    value={formContent}
+                    onChange={(e) => setFormContent(e.target.value)}
+                    rows={18}
+                    placeholder="# Heading\n\nWrite markdown content here..."
+                    className="w-full bg-gray-950 border border-gray-800 rounded-lg p-4 font-mono text-sm focus:outline-none focus:border-indigo-500 text-gray-200 leading-relaxed"
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
