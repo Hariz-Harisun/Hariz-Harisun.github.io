@@ -176,11 +176,11 @@ export default function Home() {
                   <Link
                     key={p.slug}
                     href={`/work/${p.slug}`}
-                    className="pointer-events-auto relative z-10 w-52 rounded-t-xl border border-white/10 bg-gradient-to-br from-[#3a2f5c] to-[#1c1c28] p-4 shadow-xl transition hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+                    className="pointer-events-auto relative z-10 w-52 rounded-t-xl border border-white/10 bg-gradient-to-br from-[#2c2447] to-[#14141c] p-4 shadow-xl text-white transition hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
                   >
-                    <p className="text-lg font-bold leading-tight">{p.title}</p>
-                    <p className="mt-1 text-xs text-white/60">{p.tag}</p>
-                    <div className="mt-6 h-16 rounded-md bg-white/5" />
+                    <p className="text-lg font-bold leading-tight text-white">{p.title}</p>
+                    <p className="mt-1 text-xs text-white/70">{p.tag}</p>
+                    <div className="mt-6 h-16 rounded-md bg-white/10" />
                   </Link>
                 ))}
                 </div>
