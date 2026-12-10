@@ -710,30 +710,7 @@ export default function AdminPage() {
                           return;
                         }
 
-                        // Bullet lists
-                        if (line.startsWith('- ') || line.startsWith('* ') || line.startsWith('+ ')) {
-                          elements.push(<li key={idx} className="list-disc ml-6 text-gray-300">{line.substring(2)}</li>);
-                          return;
-                        }
-
-                        // Numbered lists
-                        if (/^\d+\.\s/.test(line)) {
-                          elements.push(<li key={idx} className="list-decimal ml-6 text-gray-300">{line.replace(/^\d+\.\s/, '')}</li>);
-                          return;
-                        }
-
-                        // Horizontal rule
-                        if (trimmed === '---' || trimmed === '***') {
-                          elements.push(<hr key={idx} className="border-gray-800 my-4" />);
-                          return;
-                        }
-
-                        if (trimmed === '') {
-                          elements.push(<div key={idx} className="h-2"></div>);
-                          return;
-                        }
-
-                        // Inline parser helper
+                        // Inline formatting parser (bold, italic, strikethrough, code, links, images)
                         let formatted = line
                           .replace(/!\[([^\]]+)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" class="max-w-full rounded-lg my-2" />')
                           .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" class="text-indigo-400 underline">$1</a>')
@@ -741,6 +718,27 @@ export default function AdminPage() {
                           .replace(/\*([^*]+)\*/g, '<em class="italic text-gray-200">$1</em>')
                           .replace(/~~([^~]+)~~/g, '<del class="line-through text-gray-500">$1</del>')
                           .replace(/`([^`]+)`/g, '<code class="bg-gray-900 border border-gray-800 px-1.5 py-0.5 rounded text-indigo-300 font-mono text-xs">$1</code>');
+
+                        // If it's a list item starting with number or bullet, parse inner formatting as well
+                        if (line.startsWith('- ') || line.startsWith('* ') || line.startsWith('+ ')) {
+                          const listContent = line.substring(2);
+                          let formattedList = listContent
+                            .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-white">$1</strong>')
+                            .replace(/\*([^*]+)\*/g, '<em class="italic text-gray-200">$1</em>')
+                            .replace(/`([^`]+)`/g, '<code class="bg-gray-900 border border-gray-800 px-1.5 py-0.5 rounded text-indigo-300 font-mono text-xs">$1</code>');
+                          elements.push(<li key={idx} className="list-disc ml-6 text-gray-300" dangerouslySetInnerHTML={{ __html: formattedList }}></li>);
+                          return;
+                        }
+
+                        if (/^\d+\.\s/.test(line)) {
+                          const numContent = line.replace(/^\d+\.\s/, '');
+                          let formattedNum = numContent
+                            .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-white">$1</strong>')
+                            .replace(/\*([^*]+)\*/g, '<em class="italic text-gray-200">$1</em>')
+                            .replace(/`([^`]+)`/g, '<code class="bg-gray-900 border border-gray-800 px-1.5 py-0.5 rounded text-indigo-300 font-mono text-xs">$1</code>');
+                          elements.push(<li key={idx} className="list-decimal ml-6 text-gray-300" dangerouslySetInnerHTML={{ __html: formattedNum }}></li>);
+                          return;
+                        }
 
                         elements.push(
                           <p key={idx} className="leading-relaxed text-gray-300" dangerouslySetInnerHTML={{ __html: formatted }}></p>
