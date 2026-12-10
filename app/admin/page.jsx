@@ -199,6 +199,7 @@ export default function AdminPage() {
   const handleTogglePublish = async (post) => {
     const action = post.published ? 'unpublish' : 'publish';
     setLoading(true);
+    setPosts(posts.map(p => p.slug === post.slug ? { ...p, syncing: true } : p));
     try {
       const res = await fetch(`${apiUrl}/api/v1/blog/${post.slug}/${action}`, {
         method: 'POST',
@@ -208,12 +209,15 @@ export default function AdminPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        setSuccessMessage(`Post ${action}ed successfully. GitHub Actions deployment triggered.`);
         await fetchPosts();
       } else {
         setError(data.message || 'Failed to update status');
+        await fetchPosts();
       }
     } catch (err) {
       setError('Error toggling publish status');
+      await fetchPosts();
     } finally {
       setLoading(false);
     }
@@ -444,9 +448,9 @@ export default function AdminPage() {
                           </td>
                           <td className="p-4 text-gray-400">{post.category}</td>
                           <td className="p-4">
-                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ${post.published ? 'bg-green-950/60 text-green-400 border border-green-900/50' : 'bg-amber-950/60 text-amber-400 border border-amber-900/50'}`}>
-                              {post.published ? <FiCheckCircle /> : <FiXCircle />}
-                              {post.published ? 'Published' : 'Draft'}
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${post.syncing ? 'bg-indigo-950/60 text-indigo-400 border border-indigo-900/50 animate-pulse' : post.published ? 'bg-green-950/60 text-green-400 border border-green-900/50' : 'bg-amber-950/60 text-amber-400 border border-amber-900/50'}`}>
+                              {post.syncing ? <FiRefreshCw className="animate-spin" /> : post.published ? <FiCheckCircle /> : <FiXCircle />}
+                              {post.syncing ? 'Syncing / Deploying...' : post.published ? 'Published' : 'Draft'}
                             </span>
                           </td>
                           <td className="p-4 text-gray-400 text-xs">{post.publishedAt}</td>
