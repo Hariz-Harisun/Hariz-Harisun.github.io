@@ -623,37 +623,132 @@ export default function AdminPage() {
                 </div>
                 {previewMode ? (
                   <div className="w-full bg-gray-950 border border-gray-800 rounded-lg p-6 min-h-[400px] prose prose-invert max-w-none text-gray-200 overflow-y-auto space-y-3 font-sans">
-                    {formContent.split('\n').map((line, idx) => {
-                      // Headings
-                      if (line.startsWith('# ')) return <h1 key={idx} className="text-3xl font-bold text-white mt-4 border-b border-gray-800 pb-2">{line.replace('# ', '')}</h1>;
-                      if (line.startsWith('## ')) return <h2 key={idx} className="text-2xl font-bold text-white mt-3">{line.replace('## ', '')}</h2>;
-                      if (line.startsWith('### ')) return <h3 key={idx} className="text-xl font-bold text-white mt-2">{line.replace('### ', '')}</h3>;
-                      
-                      // Blockquote
-                      if (line.startsWith('> ')) return <blockquote key={idx} className="border-l-4 border-indigo-500 pl-4 italic text-gray-400 my-2">{line.replace('> ', '')}</blockquote>;
-                      
-                      // Bullet lists
-                      if (line.startsWith('- ') || line.startsWith('* ') || line.startsWith('+ ')) return <li key={idx} className="list-disc ml-6 text-gray-300">{line.substring(2)}</li>;
-                      
-                      // Numbered lists
-                      if (/^\d+\.\s/.test(line)) return <li key={idx} className="list-decimal ml-6 text-gray-300">{line.replace(/^\d+\.\s/, '')}</li>;
-                      
-                      // Horizontal rule
-                      if (line.trim() === '---' || line.trim() === '***') return <hr key={idx} className="border-gray-800 my-4" />;
-                      
-                      if (line.trim() === '') return <div key={idx} className="h-2"></div>;
+                    {(() => {
+                      // Normalize unicode & line endings
+                      const cleanText = formContent.normalize('NFC');
+                      const lines = cleanText.split('\n');
+                      let inCodeBlock = false;
+                      let codeBlockContent = [];
+                      let inTable = false;
+                      let tableRows = [];
 
-                      // Inline formatting parser (bold, italic, strikethrough, code, links, images)
-                      let formatted = line
-                        .replace(/!\[([^\]]+)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" class="max-w-full rounded-lg my-2" />')
-                        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" class="text-indigo-400 underline">$1</a>')
-                        .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-white">$1</strong>')
-                        .replace(/\*([^*]+)\*/g, '<em class="italic text-gray-200">$1</em>')
-                        .replace(/~~([^~]+)~~/g, '<del class="line-through text-gray-500">$1</del>')
-                        .replace(/`([^`]+)`/g, '<code class="bg-gray-900 border border-gray-800 px-1.5 py-0.5 rounded text-indigo-300 font-mono text-xs">$1</code>');
+                      const elements = [];
 
-                      return <p key={idx} className="leading-relaxed text-gray-300" dangerouslySetInnerHTML={{ __html: formatted }}></p>;
-                    })}
+                      lines.forEach((line, idx) => {
+                        const trimmed = line.trim();
+
+                        // Code blocks ```
+                        if (trimmed.startsWith('```')) {
+                          if (inCodeBlock) {
+                            elements.push(
+                              <pre key={`code-${idx}`} className="bg-gray-900 border border-gray-800 p-4 rounded-lg font-mono text-xs text-indigo-300 overflow-x-auto my-3">
+                                <code>{codeBlockContent.join('\n')}</code>
+                              </pre>
+                            );
+                            codeBlockContent = [];
+                            inCodeBlock = false;
+                          } else {
+                            inCodeBlock = true;
+                          }
+                          return;
+                        }
+
+                        if (inCodeBlock) {
+                          codeBlockContent.push(line);
+                          return;
+                        }
+
+                        // Tables | col | col |
+                        if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+                          if (!inTable) {
+                            inTable = true;
+                            tableRows = [];
+                          }
+                          if (!trimmed.includes('---')) {
+                            const cells = trimmed.split('|').filter(Boolean).map(c => c.trim());
+                            tableRows.push(cells);
+                          }
+                          return;
+                        } else if (inTable) {
+                          // Render accumulated table
+                          elements.push(
+                            <div key={`table-${idx}`} className="overflow-x-auto my-4">
+                              <table className="w-full text-left border-collapse border border-gray-800">
+                                <tbody>
+                                  {tableRows.map((row, rIdx) => (
+                                    <tr key={rIdx} className={rIdx === 0 ? 'bg-gray-900 font-bold border-b border-gray-800' : 'border-b border-gray-800/50'}>
+                                      {row.map((cell, cIdx) => (
+                                        <td key={cIdx} className="p-2.5 border-r border-gray-800 text-xs text-gray-300">{cell}</td>
+                                      ))}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          );
+                          inTable = false;
+                          tableRows = [];
+                        }
+
+                        // Headings
+                        if (line.startsWith('# ')) {
+                          elements.push(<h1 key={idx} className="text-3xl font-bold text-white mt-4 border-b border-gray-800 pb-2">{line.replace('# ', '')}</h1>);
+                          return;
+                        }
+                        if (line.startsWith('## ')) {
+                          elements.push(<h2 key={idx} className="text-2xl font-bold text-white mt-3">{line.replace('## ', '')}</h2>);
+                          return;
+                        }
+                        if (line.startsWith('### ')) {
+                          elements.push(<h3 key={idx} className="text-xl font-bold text-white mt-2">{line.replace('### ', '')}</h3>);
+                          return;
+                        }
+
+                        // Blockquote
+                        if (line.startsWith('> ')) {
+                          elements.push(<blockquote key={idx} className="border-l-4 border-indigo-500 pl-4 italic text-gray-400 my-2">{line.replace('> ', '')}</blockquote>);
+                          return;
+                        }
+
+                        // Bullet lists
+                        if (line.startsWith('- ') || line.startsWith('* ') || line.startsWith('+ ')) {
+                          elements.push(<li key={idx} className="list-disc ml-6 text-gray-300">{line.substring(2)}</li>);
+                          return;
+                        }
+
+                        // Numbered lists
+                        if (/^\d+\.\s/.test(line)) {
+                          elements.push(<li key={idx} className="list-decimal ml-6 text-gray-300">{line.replace(/^\d+\.\s/, '')}</li>);
+                          return;
+                        }
+
+                        // Horizontal rule
+                        if (trimmed === '---' || trimmed === '***') {
+                          elements.push(<hr key={idx} className="border-gray-800 my-4" />);
+                          return;
+                        }
+
+                        if (trimmed === '') {
+                          elements.push(<div key={idx} className="h-2"></div>);
+                          return;
+                        }
+
+                        // Inline parser helper
+                        let formatted = line
+                          .replace(/!\[([^\]]+)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" class="max-w-full rounded-lg my-2" />')
+                          .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" class="text-indigo-400 underline">$1</a>')
+                          .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-white">$1</strong>')
+                          .replace(/\*([^*]+)\*/g, '<em class="italic text-gray-200">$1</em>')
+                          .replace(/~~([^~]+)~~/g, '<del class="line-through text-gray-500">$1</del>')
+                          .replace(/`([^`]+)`/g, '<code class="bg-gray-900 border border-gray-800 px-1.5 py-0.5 rounded text-indigo-300 font-mono text-xs">$1</code>');
+
+                        elements.push(
+                          <p key={idx} className="leading-relaxed text-gray-300" dangerouslySetInnerHTML={{ __html: formatted }}></p>
+                        );
+                      });
+
+                      return elements;
+                    })()}
                   </div>
                 ) : (
                   <textarea
