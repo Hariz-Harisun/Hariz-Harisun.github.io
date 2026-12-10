@@ -622,14 +622,37 @@ export default function AdminPage() {
                   <span className="text-xs text-gray-500">Supports Markdown & GitHub Flavored Markdown</span>
                 </div>
                 {previewMode ? (
-                  <div className="w-full bg-gray-950 border border-gray-800 rounded-lg p-6 min-h-[400px] prose prose-invert max-w-none text-gray-200 overflow-y-auto space-y-4">
+                  <div className="w-full bg-gray-950 border border-gray-800 rounded-lg p-6 min-h-[400px] prose prose-invert max-w-none text-gray-200 overflow-y-auto space-y-3 font-sans">
                     {formContent.split('\n').map((line, idx) => {
-                      if (line.startsWith('# ')) return <h1 key={idx} className="text-3xl font-bold text-white mt-4">{line.replace('# ', '')}</h1>;
+                      // Headings
+                      if (line.startsWith('# ')) return <h1 key={idx} className="text-3xl font-bold text-white mt-4 border-b border-gray-800 pb-2">{line.replace('# ', '')}</h1>;
                       if (line.startsWith('## ')) return <h2 key={idx} className="text-2xl font-bold text-white mt-3">{line.replace('## ', '')}</h2>;
                       if (line.startsWith('### ')) return <h3 key={idx} className="text-xl font-bold text-white mt-2">{line.replace('### ', '')}</h3>;
-                      if (line.startsWith('- ')) return <li key={idx} className="list-disc ml-6">{line.replace('- ', '')}</li>;
+                      
+                      // Blockquote
+                      if (line.startsWith('> ')) return <blockquote key={idx} className="border-l-4 border-indigo-500 pl-4 italic text-gray-400 my-2">{line.replace('> ', '')}</blockquote>;
+                      
+                      // Bullet lists
+                      if (line.startsWith('- ') || line.startsWith('* ') || line.startsWith('+ ')) return <li key={idx} className="list-disc ml-6 text-gray-300">{line.substring(2)}</li>;
+                      
+                      // Numbered lists
+                      if (/^\d+\.\s/.test(line)) return <li key={idx} className="list-decimal ml-6 text-gray-300">{line.replace(/^\d+\.\s/, '')}</li>;
+                      
+                      // Horizontal rule
+                      if (line.trim() === '---' || line.trim() === '***') return <hr key={idx} className="border-gray-800 my-4" />;
+                      
                       if (line.trim() === '') return <div key={idx} className="h-2"></div>;
-                      return <p key={idx} className="leading-relaxed text-gray-300">{line}</p>;
+
+                      // Inline formatting parser (bold, italic, strikethrough, code, links, images)
+                      let formatted = line
+                        .replace(/!\[([^\]]+)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" class="max-w-full rounded-lg my-2" />')
+                        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" class="text-indigo-400 underline">$1</a>')
+                        .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-white">$1</strong>')
+                        .replace(/\*([^*]+)\*/g, '<em class="italic text-gray-200">$1</em>')
+                        .replace(/~~([^~]+)~~/g, '<del class="line-through text-gray-500">$1</del>')
+                        .replace(/`([^`]+)`/g, '<code class="bg-gray-900 border border-gray-800 px-1.5 py-0.5 rounded text-indigo-300 font-mono text-xs">$1</code>');
+
+                      return <p key={idx} className="leading-relaxed text-gray-300" dangerouslySetInnerHTML={{ __html: formatted }}></p>;
                     })}
                   </div>
                 ) : (
