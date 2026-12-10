@@ -8,10 +8,12 @@
     "start": "next start",
     "lint": "eslint . --ext .js,.jsx,.mjs",
     "check-links": "node scripts/check-links.mjs",
-    "postbuild": "node scripts/generate-sitemap.mjs && node scripts/generate-rss.mjs"
+    "postbuild": "node scripts/generate-sitemap.mjs && node scripts/generate-rss.mjs",
+    "publish:blog": "node scripts/publish-blog.mjs"
   },
   "dependencies": {
     "date-fns": "^4.4.0",
+    "dotenv": "^16.4.7",
     "gray-matter": "^4.0.3",
     "next": "16.4.6",
     "next-mdx-remote": "^6.0.0",
