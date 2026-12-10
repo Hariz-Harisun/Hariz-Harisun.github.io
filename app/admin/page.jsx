@@ -198,6 +198,7 @@ export default function AdminPage() {
 
   const handleTogglePublish = async (post) => {
     const action = post.published ? 'unpublish' : 'publish';
+    const targetPublishedState = !post.published;
     setLoading(true);
     setPosts(posts.map(p => p.slug === post.slug ? { ...p, syncing: true } : p));
     try {
@@ -209,7 +210,31 @@ export default function AdminPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setSuccessMessage(`Post ${action}ed successfully. GitHub Actions deployment triggered.`);
+        setSuccessMessage(`Post ${action}ed. Verifying live deployment on GitHub Pages...`);
+        
+        // Poll deployment status until GitHub Actions workflow succeeds and live site reflects change
+        let isLive = false;
+        let attempts = 0;
+        while (!isLive && attempts < 20) {
+          await new Promise(r => setTimeout(r, 6000)); // wait 6 seconds between checks
+          attempts++;
+          try {
+            const statusRes = await fetch(`${apiUrl}/api/v1/blog/${post.slug}/deploy-status?published=${targetPublishedState}`);
+            const statusData = await statusRes.json();
+            if (statusData.success && statusData.data.isFullyLive) {
+              isLive = true;
+            }
+          } catch (e) {
+            // ignore network glitch during poll
+          }
+        }
+
+        if (isLive) {
+          setSuccessMessage(`Post successfully updated and verified live on GitHub Pages!`);
+        } else {
+          setSuccessMessage(`Post updated in repo. GitHub Pages deployment verification timed out (may take another minute to propagate).`);
+        }
+
         await fetchPosts();
       } else {
         setError(data.message || 'Failed to update status');

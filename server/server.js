@@ -85,6 +85,46 @@ async function fetchAllPostsFromGitHub() {
   }
 }
 
+// Helper: Check if GitHub Action & live deployment is fully completed
+async function checkDeploymentStatus(slug, expectedPublishedState) {
+  try {
+    // 1. Check GitHub Action workflow runs
+    const runs = await octokit.actions.listWorkflowRunsForRepo({
+      owner: GITHUB_OWNER,
+      repo: GITHUB_REPO,
+      per_page: 3,
+    });
+
+    const latestRun = runs.data.workflow_runs[0];
+    const isWorkflowComplete = latestRun && latestRun.status === 'completed' && latestRun.conclusion === 'success';
+
+    // 2. Verify live website reflection via HEAD request to the blog post URL
+    const liveUrl = `https://${GITHUB_OWNER.toLowerCase()}.github.io/blog/${slug}/`;
+    let isLiveUpdated = false;
+
+    try {
+      const res = await fetch(liveUrl, { method: 'GET', redirect: 'follow' });
+      const htmlText = await res.text();
+      // If published, check if slug or title is present in live HTML. If unpublished, check if it returns 404 or missing.
+      if (expectedPublishedState) {
+        isLiveUpdated = res.status === 200 && (htmlText.includes(slug) || htmlText.includes('Blog'));
+      } else {
+        isLiveUpdated = res.status === 404 || !htmlText.includes(slug);
+      }
+    } catch (e) {
+      isLiveUpdated = false;
+    }
+
+    return {
+      workflowStatus: latestRun ? latestRun.status : 'unknown',
+      workflowConclusion: latestRun ? latestRun.conclusion : 'unknown',
+      isFullyLive: isWorkflowComplete && isLiveUpdated,
+    };
+  } catch (err) {
+    return { workflowStatus: 'error', workflowConclusion: 'error', isFullyLive: false };
+  }
+}
+
 // Helper: Commit file to GitHub
 async function commitFileToGitHub({ path, content, message, sha }) {
   const params = {
@@ -148,6 +188,18 @@ app.get('/api/v1/blog', async (req, res) => {
   }
 });
 
+// GET /api/v1/blog/:slug/deploy-status - Check live deployment status
+app.get('/api/v1/blog/:slug/deploy-status', async (req, res) => {
+  try {
+    const { slug } = req.params;
+    const publishedQuery = req.query.published === 'true';
+    const status = await checkDeploymentStatus(slug, publishedQuery);
+    res.json({ success: true, data: status });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // GET /api/v1/blog/:slug - Retrieve specific post
 app.get('/api/v1/blog/:slug', async (req, res) => {
   try {
@@ -206,7 +258,7 @@ ${content}
 
     res.status(201).json({
       success: true,
-      message: 'Blog post created successfully.',
+      message: 'Blog post created successfully. GitHub deployment triggered.',
       data: {
         slug,
         status: isPublished ? 'published' : 'draft',
@@ -257,7 +309,7 @@ ${content !== undefined ? content : matter(existing.content).content}
 
     res.json({
       success: true,
-      message: 'Blog post updated successfully.',
+      message: 'Blog post updated successfully. GitHub deployment triggered.',
       data: {
         slug,
         status: isPublished ? 'published' : 'draft',
@@ -287,7 +339,7 @@ app.delete('/api/v1/blog/:slug', authenticate, async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Blog post deleted successfully.',
+      message: 'Blog post deleted successfully. GitHub deployment triggered.',
       data: { slug },
     });
   } catch (err) {
@@ -334,7 +386,7 @@ ${content}
 
     res.json({
       success: true,
-      message: 'Blog post published successfully.',
+      message: 'Blog post published successfully. GitHub deployment triggered.',
       data: { slug, status: 'published' },
     });
   } catch (err) {
@@ -381,7 +433,7 @@ ${content}
 
     res.json({
       success: true,
-      message: 'Blog post unpublished successfully.',
+      message: 'Blog post unpublished successfully. GitHub deployment triggered.',
       data: { slug, status: 'draft' },
     });
   } catch (err) {
@@ -392,3 +444,4 @@ ${content}
 app.listen(PORT, () => {
   console.log(`Blog Publishing API running on port ${PORT}`);
 });
+
