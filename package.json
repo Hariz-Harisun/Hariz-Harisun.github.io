@@ -9,7 +9,8 @@
     "lint": "eslint . --ext .js,.jsx,.mjs",
     "check-links": "node scripts/check-links.mjs",
     "postbuild": "node scripts/generate-sitemap.mjs && node scripts/generate-rss.mjs",
-    "publish:blog": "node scripts/publish-blog.mjs"
+    "publish:blog": "node scripts/publish-blog.mjs",
+    "dev:all": "node scripts/dev-all.mjs"
   },
   "dependencies": {
     "date-fns": "^4.4.0",
