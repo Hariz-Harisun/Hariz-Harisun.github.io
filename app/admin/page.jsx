@@ -33,8 +33,35 @@ export default function AdminPage() {
   const [pastedImagePreview, setPastedImagePreview] = useState(null);
   const [imgAltInput, setImgAltInput] = useState('');
 
-  // Filters
-  const [searchTerm, setSearchTerm] = useState('');
+  // Auto-growing textarea component
+  function AutoGrowTextarea({ value, onChange, onFocus, onKeyDown, onClick, placeholder }) {
+    const ref = useRef(null);
+
+    useEffect(() => {
+      const el = ref.current;
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight}px`;
+    }, [value]);
+
+    return (
+      <textarea
+        ref={ref}
+        value={value}
+        onChange={(e) => {
+          onChange(e);
+          e.target.style.height = 'auto';
+          e.target.style.height = `${e.target.scrollHeight}px`;
+        }}
+        onFocus={onFocus}
+        onKeyDown={onKeyDown}
+        onClick={onClick}
+        rows={1}
+        placeholder={placeholder}
+        className="w-full bg-transparent border-0 focus:outline-none text-gray-200 font-mono text-sm resize-none overflow-hidden p-1 leading-relaxed"
+      />
+    );
+  }
   const [statusFilter, setStatusFilter] = useState('all');
 
   const verifyAndLogin = useCallback(async (key, url) => {
@@ -967,7 +994,7 @@ export default function AdminPage() {
                             );
                           } else {
                             return (
-                              <textarea
+                              <AutoGrowTextarea
                                 key={pIdx}
                                 value={part.content}
                                 onChange={(e) => {
@@ -989,9 +1016,7 @@ export default function AdminPage() {
                                   window._activeTextarea = e.target;
                                   window._activeTextarea_index = pIdx;
                                 }}
-                                rows={Math.max(2, part.content.split('\n').length)}
                                 placeholder="Write markdown text here..."
-                                className="w-full bg-transparent border-0 focus:outline-none text-gray-200 font-mono text-sm resize-none p-1 leading-relaxed"
                               />
                             );
                           }
