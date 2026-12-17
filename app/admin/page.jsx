@@ -6,6 +6,36 @@ import {
   FiLock, FiUnlock, FiRefreshCw, FiSearch, FiArrowLeft, FiLogOut, FiEye, FiSettings 
 } from 'react-icons/fi';
 
+// Auto-growing textarea component
+function AutoGrowTextarea({ value, onChange, onFocus, onKeyDown, onClick, placeholder }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      value={value}
+      onChange={(e) => {
+        onChange(e);
+        e.target.style.height = 'auto';
+        e.target.style.height = `${e.target.scrollHeight}px`;
+      }}
+      onFocus={onFocus}
+      onKeyDown={onKeyDown}
+      onClick={onClick}
+      rows={1}
+      placeholder={placeholder}
+      className="w-full bg-transparent border-0 focus:outline-none text-gray-200 font-mono text-sm resize-none overflow-hidden p-1 leading-relaxed"
+    />
+  );
+}
+
 export default function AdminPage() {
   const [secretKey, setSecretKey] = useState(() => typeof window !== 'undefined' ? localStorage.getItem('hariz_cms_secret') || '' : '');
   const [apiUrl, setApiUrl] = useState(() => typeof window !== 'undefined' ? localStorage.getItem('hariz_cms_api') || 'http://localhost:4000' : 'http://localhost:4000');
@@ -33,35 +63,8 @@ export default function AdminPage() {
   const [pastedImagePreview, setPastedImagePreview] = useState(null);
   const [imgAltInput, setImgAltInput] = useState('');
 
-  // Auto-growing textarea component
-  function AutoGrowTextarea({ value, onChange, onFocus, onKeyDown, onClick, placeholder }) {
-    const ref = useRef(null);
-
-    useEffect(() => {
-      const el = ref.current;
-      if (!el) return;
-      el.style.height = 'auto';
-      el.style.height = `${el.scrollHeight}px`;
-    }, [value]);
-
-    return (
-      <textarea
-        ref={ref}
-        value={value}
-        onChange={(e) => {
-          onChange(e);
-          e.target.style.height = 'auto';
-          e.target.style.height = `${e.target.scrollHeight}px`;
-        }}
-        onFocus={onFocus}
-        onKeyDown={onKeyDown}
-        onClick={onClick}
-        rows={1}
-        placeholder={placeholder}
-        className="w-full bg-transparent border-0 focus:outline-none text-gray-200 font-mono text-sm resize-none overflow-hidden p-1 leading-relaxed"
-      />
-    );
-  }
+  // Filters
+  const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
   const verifyAndLogin = useCallback(async (key, url) => {
