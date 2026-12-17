@@ -741,7 +741,10 @@ export default function AdminPage() {
 
                         // Inline formatting parser (bold, italic, strikethrough, code, links, images)
                         let formatted = line
-                          .replace(/!\[([^\]]+)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" class="max-w-full rounded-lg my-2" />')
+                          .replace(/!\[([^\]]+)\]\(([^)]+)\)(?:\s+data-size="([^"]+)")?/g, (match, alt, url, size) => {
+                            const maxWidthClass = size === 'small' ? 'max-w-[240px]' : size === 'medium' ? 'max-w-[450px]' : size === 'large' ? 'max-w-[700px]' : 'w-full';
+                            return `<img src="${url}" alt="${alt}" class="${maxWidthClass} h-auto mx-auto object-contain rounded-xl my-4" />`;
+                          })
                           .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" class="text-indigo-400 underline">$1</a>')
                           .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-white">$1</strong>')
                           .replace(/\*([^*]+)\*/g, '<em class="italic text-gray-200">$1</em>')
@@ -825,7 +828,7 @@ export default function AdminPage() {
                                 const val = activeTa.value;
                                 const updatedSubText = val.substring(0, start) + mdImageSnippet + val.substring(start);
                                 
-                                const regex = /!\[([^\]]*)\]\((data:image\/[^)]+)\)/g;
+                                const regex = /!\[([^\]]*)\]\((data:image\/[^)]+)\)(?:\s+data-size="([^"]+)")?/g;
                                 const parts = [];
                                 let lastIdx = 0;
                                 let match;
@@ -867,7 +870,7 @@ export default function AdminPage() {
                       
                       {/* Render blocks: split formContent by markdown images or render textarea */}
                       {(() => {
-                        const regex = /!\[([^\]]*)\]\((data:image\/[^)]+)\)/g;
+                        const regex = /!\[([^\]]*)\]\((data:image\/[^)]+)\)(?:\s+data-size="([^"]+)")?/g;
                         const parts = [];
                         let lastIdx = 0;
                         let match;
@@ -878,7 +881,7 @@ export default function AdminPage() {
                             parts.push({ type: 'text', content: formContent.substring(lastIdx, match.index) });
                           }
                           // Push image widget
-                          parts.push({ type: 'image', alt: match[1], url: match[2], raw: match[0] });
+                          parts.push({ type: 'image', alt: match[1], url: match[2], size: match[3] || 'full', raw: match[0] });
                           lastIdx = regex.lastIndex;
                         }
                         if (lastIdx < formContent.length) {
@@ -893,23 +896,68 @@ export default function AdminPage() {
                                   <img 
                                     src={part.url} 
                                     alt={part.alt} 
-                                    className="max-h-[350px] w-auto mx-auto object-contain rounded-xl cursor-pointer"
+                                    className={`h-auto mx-auto object-contain rounded-xl cursor-pointer ${
+                                      part.size === 'small' ? 'max-w-[240px]' :
+                                      part.size === 'medium' ? 'max-w-[450px]' :
+                                      part.size === 'large' ? 'max-w-[700px]' : 'w-full max-w-none'
+                                    }`}
                                     onClick={(e) => {
+                                      e.stopPropagation();
                                       // Toggle active selection for float toolbar
                                       const el = e.currentTarget.nextElementSibling;
                                       if (el) el.classList.toggle('hidden');
                                     }}
                                   />
-                                  {/* Floating Toolbar (Notch) */}
-                                  <div className="absolute top-2 right-2 hidden group-hover/img:flex items-center gap-1.5 bg-gray-900/90 backdrop-blur border border-gray-700 rounded-lg p-1.5 shadow-xl z-20">
-                                    <span className="text-[10px] text-gray-300 px-1 font-mono">{part.alt || 'Image'}</span>
+                                  {/* Floating Toolbar (Notch) - Shown on Click */}
+                                  <div className="absolute top-2 right-2 hidden items-center gap-1 bg-gray-900/95 backdrop-blur border border-gray-700 rounded-lg p-1.5 shadow-xl z-25">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const updatedRaw = part.raw.replace(/\sdata-size="[^"]+"/, '') + ` data-size="small"`;
+                                        setFormContent(formContent.replace(part.raw, updatedRaw));
+                                      }}
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors ${!part.size || part.size === 'small' ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
+                                    >
+                                      S
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const updatedRaw = part.raw.replace(/\sdata-size="[^"]+"/, '') + ` data-size="medium"`;
+                                        setFormContent(formContent.replace(part.raw, updatedRaw));
+                                      }}
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors ${part.size === 'medium' ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
+                                    >
+                                      M
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const updatedRaw = part.raw.replace(/\sdata-size="[^"]+"/, '') + ` data-size="large"`;
+                                        setFormContent(formContent.replace(part.raw, updatedRaw));
+                                      }}
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors ${part.size === 'large' ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
+                                    >
+                                      L
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const updatedRaw = part.raw.replace(/\sdata-size="[^"]+"/, '') + ` data-size="full"`;
+                                        setFormContent(formContent.replace(part.raw, updatedRaw));
+                                      }}
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors ${part.size === 'full' ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
+                                    >
+                                      Full
+                                    </button>
+                                    <div className="h-3 w-[1px] bg-gray-700 mx-0.5"></div>
                                     <button
                                       type="button"
                                       onClick={() => {
                                         const updated = formContent.replace(part.raw, '');
                                         setFormContent(updated);
                                       }}
-                                      className="px-2 py-1 bg-red-600 hover:bg-red-500 text-white rounded text-xs font-semibold transition-colors"
+                                      className="px-2 py-0.5 bg-red-600 hover:bg-red-500 text-white rounded text-[10px] font-semibold transition-colors"
                                     >
                                       Delete
                                     </button>
@@ -1050,7 +1098,7 @@ export default function AdminPage() {
                           const updatedSubText = val.substring(0, start) + mdImageSnippet + val.substring(start);
                           
                           // Find which part this textarea belongs to
-                          const regex = /!\[([^\]]*)\]\((data:image\/[^)]+)\)/g;
+                          const regex = /!\[([^\]]*)\]\((data:image\/[^)]+)\)(?:\s+data-size="([^"]+)")?/g;
                           const parts = [];
                           let lastIdx = 0;
                           let match;
