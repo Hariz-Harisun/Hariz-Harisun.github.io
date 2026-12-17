@@ -29,6 +29,9 @@ export default function AdminPage() {
   const [formContent, setFormContent] = useState('');
   const [formPublished, setFormPublished] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
+  const [imageModalOpen, setImageModalOpen] = useState(false);
+  const [imgUrlInput, setImgUrlInput] = useState('');
+  const [imgAltInput, setImgAltInput] = useState('');
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -618,8 +621,17 @@ export default function AdminPage() {
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-medium text-gray-400 uppercase">Markdown Content</label>
-                  <span className="text-xs text-gray-500">Supports Markdown & GitHub Flavored Markdown</span>
+                  <div className="flex items-center gap-3">
+                    <label className="block text-xs font-medium text-gray-400 uppercase">Markdown Content</label>
+                    <button
+                      type="button"
+                      onClick={() => setImageModalOpen(true)}
+                      className="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 text-indigo-400 hover:text-indigo-300 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 border border-gray-700"
+                    >
+                      <span>📷 Insert Photo</span>
+                    </button>
+                  </div>
+                  <span className="text-xs text-gray-500">Supports Markdown & GFM</span>
                 </div>
                 {previewMode ? (
                   <div className="w-full bg-gray-950 border border-gray-800 rounded-lg p-6 min-h-[400px] prose prose-invert max-w-none text-gray-200 overflow-y-auto space-y-3 font-sans">
@@ -794,6 +806,7 @@ export default function AdminPage() {
                   </div>
                 ) : (
                   <textarea
+                    id="markdown-content-textarea"
                     value={formContent}
                     onChange={(e) => setFormContent(e.target.value)}
                     rows={18}
@@ -803,6 +816,59 @@ export default function AdminPage() {
                 )}
               </div>
             </div>
+
+            {/* Insert Photo Modal */}
+            {imageModalOpen && (
+              <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 max-w-md w-full shadow-2xl space-y-4">
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2"><span>📷</span> Insert Photo into Article</h3>
+                  <p className="text-xs text-gray-400">Enter the image URL (e.g. from Unsplash or GitHub assets) and descriptive alt text.</p>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 uppercase mb-1">Image URL</label>
+                    <input
+                      type="text"
+                      value={imgUrlInput}
+                      onChange={(e) => setImgUrlInput(e.target.value)}
+                      placeholder="https://images.unsplash.com/photo-..."
+                      className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 uppercase mb-1">Alt Text (Description)</label>
+                    <input
+                      type="text"
+                      value={imgAltInput}
+                      onChange={(e) => setImgAltInput(e.target.value)}
+                      placeholder="Diagram showing AWS architecture..."
+                      className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div className="flex items-center justify-end gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => { setImageModalOpen(false); setImgUrlInput(''); setImgAltInput(''); }}
+                      className="px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!imgUrlInput) return;
+                        const mdImageSnippet = `\n![${imgAltInput || 'Image'}](${imgUrlInput})\n`;
+                        setFormContent(formContent + mdImageSnippet);
+                        setImageModalOpen(false);
+                        setImgUrlInput('');
+                        setImgAltInput('');
+                      }}
+                      className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition-colors"
+                    >
+                      Insert Markdown
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>
