@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   FiFileText, FiPlus, FiEdit2, FiTrash2, FiCheckCircle, FiXCircle, 
   FiLock, FiUnlock, FiRefreshCw, FiSearch, FiArrowLeft, FiLogOut, FiEye, FiSettings 
