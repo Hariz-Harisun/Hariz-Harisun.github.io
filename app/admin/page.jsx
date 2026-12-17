@@ -805,14 +805,97 @@ export default function AdminPage() {
                     })()}
                   </div>
                 ) : (
-                  <textarea
-                    id="markdown-content-textarea"
-                    value={formContent}
-                    onChange={(e) => setFormContent(e.target.value)}
-                    rows={18}
-                    placeholder="# Heading\n\nWrite markdown content here..."
-                    className="w-full bg-gray-950 border border-gray-800 rounded-lg p-4 font-mono text-sm focus:outline-none focus:border-indigo-500 text-gray-200 leading-relaxed"
-                  />
+                  <div className="space-y-4">
+                    {/* Visual Editor Area with inline image widgets */}
+                    <div 
+                      onPaste={(e) => {
+                        const items = e.clipboardData?.items;
+                        if (!items) return;
+                        for (let i = 0; i < items.length; i++) {
+                          if (items[i].type.indexOf('image') !== -1) {
+                            const blob = items[i].getAsFile();
+                            const reader = new FileReader();
+                            reader.onload = (event) => {
+                              const base64 = event.target.result;
+                              const newSnippet = `\n![Pasted Image](${base64})\n`;
+                              setFormContent(formContent + newSnippet);
+                            };
+                            reader.readAsDataURL(blob);
+                            e.preventDefault();
+                            break;
+                          }
+                        }
+                      }}
+                      className="w-full bg-gray-950 border border-gray-800 rounded-lg p-4 font-sans text-sm focus-within:border-indigo-500 text-gray-200 min-h-[400px] overflow-y-auto space-y-3"
+                    >
+                      <p className="text-xs text-gray-500 italic pb-2 border-b border-gray-900">
+                        💡 Tip: You can paste images directly (Ctrl+V) anywhere or use &quot;Insert Photo&quot; above. Images display visually below.
+                      </p>
+                      
+                      {/* Render blocks: split formContent by markdown images or render textarea */}
+                      {(() => {
+                        const regex = /!\[([^\]]*)\]\((data:image\/[^)]+)\)/g;
+                        const parts = [];
+                        let lastIdx = 0;
+                        let match;
+
+                        while ((match = regex.exec(formContent)) !== null) {
+                          // Push text before image
+                          if (match.index > lastIdx) {
+                            parts.push({ type: 'text', content: formContent.substring(lastIdx, match.index) });
+                          }
+                          // Push image widget
+                          parts.push({ type: 'image', alt: match[1], url: match[2], raw: match[0] });
+                          lastIdx = regex.lastIndex;
+                        }
+                        if (lastIdx < formContent.length) {
+                          parts.push({ type: 'text', content: formContent.substring(lastIdx) });
+                        }
+
+                        return parts.map((part, pIdx) => {
+                          if (part.type === 'image') {
+                            return (
+                              <div key={pIdx} className="my-3 p-3 bg-gray-900 border border-gray-800 rounded-xl flex items-center justify-between gap-4 group">
+                                <div className="flex items-center gap-3">
+                                  <img src={part.url} alt={part.alt} className="h-16 w-24 object-cover rounded-lg border border-gray-800" />
+                                  <div>
+                                    <p className="text-xs font-semibold text-white">📷 Embedded Image</p>
+                                    <p className="text-[11px] text-gray-400">Alt: {part.alt || 'None'}</p>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const updated = formContent.replace(part.raw, '');
+                                    setFormContent(updated);
+                                  }}
+                                  className="px-3 py-1.5 bg-red-950/60 hover:bg-red-900 text-red-300 rounded-lg text-xs font-medium transition-colors"
+                                >
+                                  Delete Image
+                                </button>
+                              </div>
+                            );
+                          } else {
+                            return (
+                              <textarea
+                                key={pIdx}
+                                value={part.content}
+                                onChange={(e) => {
+                                  // Reconstruct formContent
+                                  const newParts = [...parts];
+                                  newParts[pIdx].content = e.target.value;
+                                  setFormContent(newParts.map(p => p.type === 'image' ? p.raw : p.content).join(''));
+                                }}
+                                rows={Math.max(2, part.content.split('\n').length)}
+                                placeholder="Write markdown text here..."
+                                className="w-full bg-transparent border-0 focus:outline-none text-gray-200 font-mono text-sm resize-none p-1 leading-relaxed"
+                              />
+                            );
+                          }
+                        });
+                      })()}
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
