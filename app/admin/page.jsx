@@ -817,8 +817,41 @@ export default function AdminPage() {
                             const reader = new FileReader();
                             reader.onload = (event) => {
                               const base64 = event.target.result;
-                              const newSnippet = `\n![Pasted Image](${base64})\n`;
-                              setFormContent(formContent + newSnippet);
+                              const mdImageSnippet = `\n![Pasted Image](${base64})\n`;
+                              
+                              const activeTa = window._activeTextarea;
+                              if (activeTa && typeof activeTa.selectionStart === 'number') {
+                                const start = activeTa.selectionStart;
+                                const val = activeTa.value;
+                                const updatedSubText = val.substring(0, start) + mdImageSnippet + val.substring(start);
+                                
+                                const regex = /!\[([^\]]*)\]\((data:image\/[^)]+)\)/g;
+                                const parts = [];
+                                let lastIdx = 0;
+                                let match;
+                                while ((match = regex.exec(formContent)) !== null) {
+                                  if (match.index > lastIdx) parts.push({ type: 'text', content: formContent.substring(lastIdx, match.index) });
+                                  parts.push({ type: 'image', raw: match[0] });
+                                  lastIdx = regex.lastIndex;
+                                }
+                                if (lastIdx < formContent.length) parts.push({ type: 'text', content: formContent.substring(lastIdx) });
+
+                                let textPartCount = 0;
+                                const newFormContent = parts.map(p => {
+                                  if (p.type === 'text') {
+                                    if (window._activeTextarea_index === textPartCount) {
+                                      textPartCount++;
+                                      return updatedSubText;
+                                    }
+                                    textPartCount++;
+                                  }
+                                  return p.type === 'image' ? p.raw : p.content;
+                                }).join('');
+
+                                setFormContent(newFormContent);
+                              } else {
+                                setFormContent(formContent + mdImageSnippet);
+                              }
                             };
                             reader.readAsDataURL(blob);
                             e.preventDefault();
@@ -881,10 +914,23 @@ export default function AdminPage() {
                                 key={pIdx}
                                 value={part.content}
                                 onChange={(e) => {
-                                  // Reconstruct formContent
                                   const newParts = [...parts];
                                   newParts[pIdx].content = e.target.value;
                                   setFormContent(newParts.map(p => p.type === 'image' ? p.raw : p.content).join(''));
+                                }}
+                                onFocus={(e) => {
+                                  window._activeTextarea = e.target;
+                                  window._activeTextarea_index = pIdx;
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    window._activeTextarea = e.target;
+                                    window._activeTextarea_index = pIdx;
+                                  }
+                                }}
+                                onClick={(e) => {
+                                  window._activeTextarea = e.target;
+                                  window._activeTextarea_index = pIdx;
                                 }}
                                 rows={Math.max(2, part.content.split('\n').length)}
                                 placeholder="Write markdown text here..."
@@ -986,7 +1032,43 @@ export default function AdminPage() {
                       onClick={() => {
                         if (!pastedImagePreview) return;
                         const mdImageSnippet = `\n![${imgAltInput || 'Image'}](${pastedImagePreview})\n`;
-                        setFormContent(formContent + mdImageSnippet);
+                        
+                        // Insert at active cursor position if tracked, else append
+                        const activeTa = window._activeTextarea;
+                        if (activeTa && typeof activeTa.selectionStart === 'number') {
+                          const start = activeTa.selectionStart;
+                          const val = activeTa.value;
+                          const updatedSubText = val.substring(0, start) + mdImageSnippet + val.substring(start);
+                          
+                          // Find which part this textarea belongs to
+                          const regex = /!\[([^\]]*)\]\((data:image\/[^)]+)\)/g;
+                          const parts = [];
+                          let lastIdx = 0;
+                          let match;
+                          while ((match = regex.exec(formContent)) !== null) {
+                            if (match.index > lastIdx) parts.push({ type: 'text', content: formContent.substring(lastIdx, match.index) });
+                            parts.push({ type: 'image', raw: match[0] });
+                            lastIdx = regex.lastIndex;
+                          }
+                          if (lastIdx < formContent.length) parts.push({ type: 'text', content: formContent.substring(lastIdx) });
+
+                          let textPartCount = 0;
+                          const newFormContent = parts.map(p => {
+                            if (p.type === 'text') {
+                              if (window._activeTextarea_index === textPartCount) {
+                                textPartCount++;
+                                return updatedSubText;
+                              }
+                              textPartCount++;
+                            }
+                            return p.type === 'image' ? p.raw : p.content;
+                          }).join('');
+
+                          setFormContent(newFormContent);
+                        } else {
+                          setFormContent(formContent + mdImageSnippet);
+                        }
+
                         setImageModalOpen(false);
                         setPastedImagePreview(null);
                         setImgAltInput('');
