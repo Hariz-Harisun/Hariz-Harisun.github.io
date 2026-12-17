@@ -736,9 +736,10 @@ export default function AdminPage() {
                           .replace(/~~([^~]+)~~/g, '<del class="line-through text-gray-500">$1</del>')
                           .replace(/`([^`]+)`/g, '<code class="bg-gray-900 border border-gray-800 px-1.5 py-0.5 rounded text-indigo-300 font-mono text-xs">$1</code>');
 
-                        // If it's a list item starting with number or bullet, parse inner formatting as well
-                        if (line.startsWith('- ') || line.startsWith('* ') || line.startsWith('+ ')) {
-                          const listContent = line.substring(2);
+                        // Bullet lists (supporting indented sub-items)
+                        if (trimmed.startsWith('- ') || trimmed.startsWith('* ') || trimmed.startsWith('+ ')) {
+                          const isIndented = line.startsWith('   ') || line.startsWith('\t') || line.startsWith('  ');
+                          const listContent = trimmed.substring(2);
                           let formattedList = listContent
                             .replace(/!\[([^\]]+)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" class="max-w-full rounded-lg my-2" />')
                             .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" class="text-indigo-400 underline">$1</a>')
@@ -746,7 +747,14 @@ export default function AdminPage() {
                             .replace(/\*([^*]+)\*/g, '<em class="italic text-gray-200">$1</em>')
                             .replace(/~~([^~]+)~~/g, '<del class="line-through text-gray-500">$1</del>')
                             .replace(/`([^`]+)`/g, '<code class="bg-gray-900 border border-gray-800 px-1.5 py-0.5 rounded text-indigo-300 font-mono text-xs">$1</code>');
-                          elements.push(<li key={idx} className="list-disc ml-6 text-gray-300" dangerouslySetInnerHTML={{ __html: formattedList }}></li>);
+                          
+                          elements.push(
+                            <li 
+                              key={idx} 
+                              className={`list-disc text-gray-300 ${isIndented ? 'ml-10 text-xs text-gray-400 my-0.5' : 'ml-6'}`} 
+                              dangerouslySetInnerHTML={{ __html: formattedList }}
+                            ></li>
+                          );
                           return;
                         }
 
