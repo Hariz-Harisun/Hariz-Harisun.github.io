@@ -30,7 +30,7 @@ export default function AdminPage() {
   const [formPublished, setFormPublished] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
-  const [imgUrlInput, setImgUrlInput] = useState('');
+  const [pastedImagePreview, setPastedImagePreview] = useState(null);
   const [imgAltInput, setImgAltInput] = useState('');
 
   // Filters
@@ -820,19 +820,65 @@ export default function AdminPage() {
             {/* Insert Photo Modal */}
             {imageModalOpen && (
               <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 max-w-md w-full shadow-2xl space-y-4">
+                <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 max-w-lg w-full shadow-2xl space-y-4">
                   <h3 className="text-lg font-bold text-white flex items-center gap-2"><span>📷</span> Insert Photo into Article</h3>
-                  <p className="text-xs text-gray-400">Enter the image URL (e.g. from Unsplash or GitHub assets) and descriptive alt text.</p>
-                  <div>
-                    <label className="block text-xs font-medium text-gray-400 uppercase mb-1">Image URL</label>
-                    <input
-                      type="text"
-                      value={imgUrlInput}
-                      onChange={(e) => setImgUrlInput(e.target.value)}
-                      placeholder="https://images.unsplash.com/photo-..."
-                      className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-indigo-500"
-                    />
+                  <p className="text-xs text-gray-400">Upload a photo from your device or paste an image directly from your clipboard.</p>
+                  
+                  {/* File Upload / Drag Drop Zone */}
+                  <div 
+                    onPaste={(e) => {
+                      const items = e.clipboardData?.items;
+                      if (!items) return;
+                      for (let i = 0; i < items.length; i++) {
+                        if (items[i].type.indexOf('image') !== -1) {
+                          const blob = items[i].getAsFile();
+                          const reader = new FileReader();
+                          reader.onload = (event) => {
+                            setPastedImagePreview(event.target.result);
+                          };
+                          reader.readAsDataURL(blob);
+                          e.preventDefault();
+                          break;
+                        }
+                      }
+                    }}
+                    className="border-2 border-dashed border-gray-700 hover:border-indigo-500 rounded-xl p-6 text-center bg-gray-950 transition-colors focus:outline-none"
+                    tabIndex={0}
+                  >
+                    {pastedImagePreview ? (
+                      <div className="space-y-3">
+                        <img src={pastedImagePreview} alt="Preview" className="max-h-40 mx-auto rounded-lg border border-gray-800 object-contain" />
+                        <button
+                          type="button"
+                          onClick={() => setPastedImagePreview(null)}
+                          className="text-xs text-red-400 hover:text-red-300 underline"
+                        >
+                          Remove / Choose another
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <p className="text-sm text-gray-300 font-medium">Click to upload or drag & drop</p>
+                        <p className="text-xs text-gray-500">PNG, JPG, GIF up to 5MB (or press Ctrl+V to paste)</p>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              const reader = new FileReader();
+                              reader.onload = (event) => {
+                                setPastedImagePreview(event.target.result);
+                              };
+                              reader.readAsDataURL(file);
+                            }
+                          }}
+                          className="block w-full text-xs text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer mt-3"
+                        />
+                      </div>
+                    )}
                   </div>
+
                   <div>
                     <label className="block text-xs font-medium text-gray-400 uppercase mb-1">Alt Text (Description)</label>
                     <input
@@ -843,10 +889,11 @@ export default function AdminPage() {
                       className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-indigo-500"
                     />
                   </div>
+
                   <div className="flex items-center justify-end gap-3 pt-2">
                     <button
                       type="button"
-                      onClick={() => { setImageModalOpen(false); setImgUrlInput(''); setImgAltInput(''); }}
+                      onClick={() => { setImageModalOpen(false); setPastedImagePreview(null); setImgAltInput(''); }}
                       className="px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium transition-colors"
                     >
                       Cancel
@@ -854,16 +901,17 @@ export default function AdminPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (!imgUrlInput) return;
-                        const mdImageSnippet = `\n![${imgAltInput || 'Image'}](${imgUrlInput})\n`;
+                        if (!pastedImagePreview) return;
+                        const mdImageSnippet = `\n![${imgAltInput || 'Image'}](${pastedImagePreview})\n`;
                         setFormContent(formContent + mdImageSnippet);
                         setImageModalOpen(false);
-                        setImgUrlInput('');
+                        setPastedImagePreview(null);
                         setImgAltInput('');
                       }}
-                      className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition-colors"
+                      disabled={!pastedImagePreview}
+                      className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-medium transition-colors"
                     >
-                      Insert Markdown
+                      Insert into Article
                     </button>
                   </div>
                 </div>
