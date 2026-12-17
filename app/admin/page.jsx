@@ -750,6 +750,7 @@ export default function AdminPage() {
                           return;
                         }
 
+                        // Numbered lists
                         if (/^\d+\.\s/.test(line)) {
                           const numContent = line.replace(/^\d+\.\s/, '');
                           let formattedNum = numContent
@@ -759,7 +760,19 @@ export default function AdminPage() {
                             .replace(/\*([^*]+)\*/g, '<em class="italic text-gray-200">$1</em>')
                             .replace(/~~([^~]+)~~/g, '<del class="line-through text-gray-500">$1</del>')
                             .replace(/`([^`]+)`/g, '<code class="bg-gray-900 border border-gray-800 px-1.5 py-0.5 rounded text-indigo-300 font-mono text-xs">$1</code>');
-                          elements.push(<li key={idx} className="list-decimal ml-6 text-gray-300" dangerouslySetInnerHTML={{ __html: formattedNum }}></li>);
+                          
+                          // Check if previous line was NOT a numbered list item to restart numbering via CSS counter or value attribute
+                          const prevLine = idx > 0 ? lines[idx - 1].trim() : '';
+                          const isNewListGroup = !/^\d+\.\s/.test(prevLine);
+
+                          elements.push(
+                            <li 
+                              key={idx} 
+                              value={isNewListGroup ? 1 : undefined}
+                              className="list-decimal ml-6 text-gray-300" 
+                              dangerouslySetInnerHTML={{ __html: formattedNum }}
+                            ></li>
+                          );
                           return;
                         }
 
