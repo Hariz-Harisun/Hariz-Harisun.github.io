@@ -888,24 +888,33 @@ export default function AdminPage() {
                         return parts.map((part, pIdx) => {
                           if (part.type === 'image') {
                             return (
-                              <div key={pIdx} className="my-3 p-3 bg-gray-900 border border-gray-800 rounded-xl flex items-center justify-between gap-4 group">
-                                <div className="flex items-center gap-3">
-                                  <img src={part.url} alt={part.alt} className="h-16 w-24 object-cover rounded-lg border border-gray-800" />
-                                  <div>
-                                    <p className="text-xs font-semibold text-white">📷 Embedded Image</p>
-                                    <p className="text-[11px] text-gray-400">Alt: {part.alt || 'None'}</p>
+                              <div key={pIdx} className="relative my-4 group/img inline-block max-w-full">
+                                <div className="relative rounded-xl overflow-hidden border border-gray-800 bg-black/40">
+                                  <img 
+                                    src={part.url} 
+                                    alt={part.alt} 
+                                    className="max-h-[350px] w-auto mx-auto object-contain rounded-xl cursor-pointer"
+                                    onClick={(e) => {
+                                      // Toggle active selection for float toolbar
+                                      const el = e.currentTarget.nextElementSibling;
+                                      if (el) el.classList.toggle('hidden');
+                                    }}
+                                  />
+                                  {/* Floating Toolbar (Notch) */}
+                                  <div className="absolute top-2 right-2 hidden group-hover/img:flex items-center gap-1.5 bg-gray-900/90 backdrop-blur border border-gray-700 rounded-lg p-1.5 shadow-xl z-20">
+                                    <span className="text-[10px] text-gray-300 px-1 font-mono">{part.alt || 'Image'}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const updated = formContent.replace(part.raw, '');
+                                        setFormContent(updated);
+                                      }}
+                                      className="px-2 py-1 bg-red-600 hover:bg-red-500 text-white rounded text-xs font-semibold transition-colors"
+                                    >
+                                      Delete
+                                    </button>
                                   </div>
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const updated = formContent.replace(part.raw, '');
-                                    setFormContent(updated);
-                                  }}
-                                  className="px-3 py-1.5 bg-red-950/60 hover:bg-red-900 text-red-300 rounded-lg text-xs font-medium transition-colors"
-                                >
-                                  Delete Image
-                                </button>
                               </div>
                             );
                           } else {
