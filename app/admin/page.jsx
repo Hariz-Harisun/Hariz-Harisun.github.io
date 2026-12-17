@@ -665,20 +665,26 @@ export default function AdminPage() {
                             tableRows = [];
                           }
                           if (!trimmed.includes('---')) {
-                            const cells = trimmed.split('|').filter(Boolean).map(c => c.trim());
+                            const cells = trimmed.split('|').filter(Boolean).map(c => {
+                              const cellText = c.trim();
+                              return cellText
+                                .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-white">$1</strong>')
+                                .replace(/\*([^*]+)\*/g, '<em class="italic text-gray-200">$1</em>')
+                                .replace(/`([^`]+)`/g, '<code class="bg-gray-900 border border-gray-800 px-1 py-0.5 rounded text-indigo-300 font-mono text-[10px]">$1</code>');
+                            });
                             tableRows.push(cells);
                           }
                           return;
                         } else if (inTable) {
                           // Render accumulated table
                           elements.push(
-                            <div key={`table-${idx}`} className="overflow-x-auto my-4">
-                              <table className="w-full text-left border-collapse border border-gray-800">
+                            <div key={`table-${idx}`} className="overflow-x-auto my-3">
+                              <table className="w-full text-left border-collapse border border-gray-800 text-xs">
                                 <tbody>
                                   {tableRows.map((row, rIdx) => (
-                                    <tr key={rIdx} className={rIdx === 0 ? 'bg-gray-900 font-bold border-b border-gray-800' : 'border-b border-gray-800/50'}>
+                                    <tr key={rIdx} className={rIdx === 0 ? 'bg-gray-900 font-bold border-b border-gray-800 text-white' : 'border-b border-gray-800/50'}>
                                       {row.map((cell, cIdx) => (
-                                        <td key={cIdx} className="p-2.5 border-r border-gray-800 text-xs text-gray-300">{cell}</td>
+                                        <td key={cIdx} className="p-2 border-r border-gray-800 text-gray-300" dangerouslySetInnerHTML={{ __html: cell }}></td>
                                       ))}
                                     </tr>
                                   ))}
@@ -704,9 +710,20 @@ export default function AdminPage() {
                           return;
                         }
 
-                        // Blockquote
+                        // Blockquote >
                         if (line.startsWith('> ')) {
-                          elements.push(<blockquote key={idx} className="border-l-4 border-indigo-500 pl-4 italic text-gray-400 my-2">{line.replace('> ', '')}</blockquote>);
+                          const quoteContent = line.replace('> ', '');
+                          let formattedQuote = quoteContent
+                            .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-white">$1</strong>')
+                            .replace(/\*([^*]+)\*/g, '<em class="italic text-gray-200">$1</em>')
+                            .replace(/`([^`]+)`/g, '<code class="bg-gray-900 border border-gray-800 px-1 py-0.5 rounded text-indigo-300 font-mono text-[10px]">$1</code>');
+                          elements.push(<blockquote key={idx} className="border-l-4 border-indigo-500 pl-3 italic text-gray-400 my-2 text-xs" dangerouslySetInnerHTML={{ __html: formattedQuote }}></blockquote>);
+                          return;
+                        }
+
+                        // Horizontal rule --- or *** or ___
+                        if (trimmed === '---' || trimmed === '***' || trimmed === '___') {
+                          elements.push(<hr key={idx} className="border-gray-800 my-4" />);
                           return;
                         }
 
