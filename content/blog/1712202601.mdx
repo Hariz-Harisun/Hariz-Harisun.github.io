@@ -1,0 +1,255 @@
+---
+title: 'From Monolithic to Serverless: Designing a Scalable Customer Feedback System on AWS'
+date: '2026-12-17'
+summary: 'How I approached a real-world cloud architecture scenario involving scalability, reliability, security, and cost optimisation.'
+tags: ["AWS","Cloud Computing","Serverless","Solutions Architecture","AWS Lambda","Amazon SQS","System Design","Cloud Engineering"]
+category: 'Cloud Computing'
+author: 'Hariz Harisun'
+draft: false
+coverImage: ''
+---
+
+## Introduction
+
+Recently, while completing the **Architecting Solutions on AWS** course on Coursera, I participated in a role-play exercise called *Customer-Centric Serverless Architecture Design*.
+
+The scenario involved acting as an AWS Solutions Architect responsible for helping an e-commerce company modernise its legacy infrastructure. The company was experiencing frequent system crashes during major shopping events, high infrastructure costs, and difficulties processing customer feedback efficiently.
+
+My challenge was to propose a serverless architecture that addressed these problems while meeting strict business requirements.
+
+This exercise helped me understand an important principle:
+
+> Cloud architecture is not simply about choosing AWS services. It starts with understanding the customer's business problems.
+
+---
+
+## 1. Understanding the Business Requirements
+
+Before recommending any AWS services, I needed to understand the company's existing infrastructure and technical challenges.
+
+The company was running a Java-based monolithic application hosted on traditional virtual machines, supported by a single relational database. Because the application components were tightly coupled, a failure in one component could affect the entire feedback processing system.
+
+During requirements discovery, I identified the following constraints:
+
+| Requirement | Business Need |
+| :--- | :--- |
+| **Normal traffic** | 65,000 feedback submissions daily |
+| **Peak traffic** | 325,000 feedback submissions daily |
+| **Availability** | 99.9% uptime |
+| **Critical feedback** | Fully processed within 2 seconds |
+| **Current infrastructure cost** | $8,000 monthly |
+| **Maximum budget** | $12,000 monthly |
+| **Development team** | 4 developers |
+| **Data retention** | At least 12 months |
+| **Security** | Encryption in transit and at rest |
+
+One particularly important discovery was that the company processed two different types of feedback:
+
+- **Urgent complaints:** Must be analysed and available on the dashboard within two seconds.
+- **Routine surveys:** Can tolerate some processing delay.
+
+This distinction significantly influenced my proposed architecture. Rather than treating every request equally, I decided to separate the processing workflows according to business priority.
+
+---
+
+## 2. Designing a Decoupled Serverless Architecture
+
+The biggest weakness of the existing monolithic application was its tightly coupled components. For example, if feedback processing became overwhelmed, other parts of the application could also become unresponsive.
+
+To address this problem, I proposed a serverless architecture using several AWS managed services.
+
+### Proposed AWS Services
+
+| AWS Service | Responsibility |
+| :--- | :--- |
+| **Amazon API Gateway** | Receive incoming feedback requests |
+| **AWS Lambda** | Execute feedback processing logic |
+| **Amazon SQS** | Queue routine feedback for asynchronous processing |
+| **Amazon DynamoDB** | Store processed feedback |
+| **Amazon CloudWatch** | Monitor application health |
+| **Amazon S3** | Store historical feedback records |
+| **AWS KMS** | Manage encryption keys |
+| **AWS Budgets** | Monitor infrastructure spending |
+
+*AWS provides reference architectures that combine API Gateway, Lambda, and DynamoDB to build scalable serverless applications.*
+
+### Workflow A: Urgent Complaints
+
+Urgent complaints require immediate processing. My proposed workflow is:
+
+1. A customer submits an urgent complaint.
+2. Amazon API Gateway receives the request.
+3. AWS Lambda analyses the feedback.
+4. The processed result is saved in DynamoDB.
+5. The dashboard retrieves and displays the result.
+
+This workflow avoids introducing an asynchronous queue into the critical processing path. However, using Lambda does not automatically guarantee that every request will finish within two seconds. The complete workflow, including database operations and dashboard availability, must be tested under realistic traffic conditions.
+
+### Workflow B: Routine Surveys
+
+Routine feedback does not require immediate processing. For these requests, I proposed using Amazon SQS. The workflow would be:
+
+1. A customer submits routine feedback.
+2. The application sends the feedback to Amazon SQS.
+3. AWS Lambda retrieves messages from the queue.
+4. Lambda processes the feedback.
+5. Results are stored in DynamoDB.
+
+This design allows feedback to accumulate temporarily during traffic spikes without requiring every message to be processed immediately. Amazon SQS also integrates with Lambda to support retries and dead-letter queues for failed messages.
+
+> **The key lesson:** Decoupling allows different application components to operate more independently, reducing the impact of processing bottlenecks.
+
+---
+
+## 3. Meeting Reliability and Performance Requirements
+
+One of the client's biggest concerns was data loss. The company needed to ensure that important customer complaints would not disappear if processing failed. I proposed several reliability measures.
+
+### Amazon SQS and Dead-Letter Queues
+
+For asynchronous processing, SQS can retain messages while consumers process them. If processing fails repeatedly, a dead-letter queue can capture the problematic messages for investigation.
+
+However, retries can cause messages to be processed more than once. Therefore, application logic should also support **idempotency** to prevent duplicate processing from producing incorrect results.
+
+### AWS Lambda Concurrency
+
+For urgent complaints, I considered using Lambda reserved concurrency to protect processing capacity. Provisioned concurrency could also reduce startup latency, although it introduces additional costs.
+
+Reserved concurrency itself does not incur additional charges, but provisioned concurrency does.
+
+### Performance Testing
+
+A critical lesson from the discussion was the importance of distinguishing between:
+
+- A request being successfully received.
+- A request being fully processed and available to the customer.
+
+The client required the second outcome. Therefore, meeting the two-second processing requirement would require end-to-end performance testing. I would test the system against both normal traffic and peak shopping-event workloads, including sudden bursts rather than relying only on daily request totals. I would also define monitoring and availability measurements to verify the 99.9% uptime target.
+
+---
+
+## 4. Managing Infrastructure Costs
+
+The company currently spends approximately **$8,000 per month** on infrastructure. Its board has established a maximum monthly budget of **$12,000**. This means the proposed solution must improve reliability without introducing uncontrolled spending.
+
+### Why Consider Serverless?
+
+With traditional virtual machines, companies may continue paying for provisioned computing resources during periods of low demand. AWS Lambda offers usage-based pricing for its event-driven functions, with charges based on factors such as requests and execution duration.
+
+This makes serverless architecture worth evaluating for workloads with significant traffic fluctuations. However, serverless does not automatically mean cheaper. Total costs would also include database operations, API requests, storage, monitoring, network traffic, and any provisioned capacity.
+
+### Proposed Cost Management Strategy
+
+I recommended:
+
+1. **AWS Pricing Calculator:** Estimate operating costs for both normal and peak workloads before implementation.
+2. **AWS Budgets:** Configure spending notifications at selected thresholds:
+   - **$6,000:** Early warning
+   - **$9,000:** Budget review
+   - **$10,800:** Critical spending alert
+   
+   *AWS Budgets can provide alerts based on actual or forecasted spending, although notifications do not guarantee that charges will stop at the configured limit.*
+3. **Phased Migration:** Move the urgent complaint workflow first while retaining the existing routine processing system. This approach allows the company to evaluate actual operating costs before committing to a larger migration. An important consideration is that running the old and new systems simultaneously may temporarily increase total infrastructure expenditure, so financial validation must include the transition period.
+
+---
+
+## 5. Security and Data Lifecycle Management
+
+The client also required encryption both in transit and at rest. Additionally, feedback records needed to remain accessible for at least 12 months.
+
+### Protecting Customer Data
+
+I proposed using:
+
+- **HTTPS/TLS:** Protect data transmitted between applications and AWS services.
+- **AWS KMS:** Manage encryption keys.
+- **Amazon DynamoDB encryption:** Protect stored feedback data.
+
+DynamoDB encrypts data at rest and integrates with AWS KMS for encryption key management.
+
+Encryption alone is not sufficient, however. The production architecture would also require authentication, authorisation, and appropriate access controls to prevent one enterprise customer from accessing another customer's feedback.
+
+### Retaining Historical Feedback
+
+For historical reporting, I proposed using Amazon S3. Amazon S3 Lifecycle policies can automatically transition stored objects into different storage classes over time. For example, older feedback records that are accessed less frequently could be moved to a lower-cost storage class.
+
+The selected storage class must still satisfy the client's reporting and retrieval requirements. Amazon S3 Lifecycle supports automated storage transitions and expiration rules. In this scenario, the retention policy must ensure that feedback remains accessible for at least 12 months.
+
+---
+
+## 6. Keeping the Architecture Manageable
+
+Another challenge was the company's small development team. With only four developers, introducing too many independently managed services could increase operational complexity.
+
+Although serverless reduces server administration, developers must still understand service integrations, permissions, logging, deployment, and failure handling. To address this concern, I recommended two approaches.
+
+### Infrastructure as Code
+
+**AWS Serverless Application Model (AWS SAM)** allows developers to define serverless infrastructure using templates. It also provides tools for local testing and deployment. This could help the team manage infrastructure configurations consistently.
+
+### Centralised Monitoring
+
+**Amazon CloudWatch** would provide a central location for observing application behaviour. I would configure monitoring for:
+
+- Lambda execution errors and duration.
+- API response times.
+- SQS queue backlogs.
+- Database performance.
+- End-to-end feedback processing latency.
+
+The objective is to make the architecture easier to troubleshoot without requiring developers to inspect each component manually.
+
+---
+
+## 7. Validating the Proposed Solution
+
+A good architecture proposal should not end with a list of recommended services. It must demonstrate that the solution satisfies the customer's requirements.
+
+Before recommending full adoption, I would validate the following criteria:
+
+| Requirement | Validation Method |
+| :--- | :--- |
+| **325,000 daily submissions** | Load testing with realistic traffic patterns |
+| **Two-second urgent processing** | End-to-end latency testing |
+| **99.9% availability** | Availability monitoring and failure testing |
+| **Reliability** | Retry, recovery, and duplicate-processing tests |
+| **$12,000 budget** | Pricing estimates and actual cost measurements |
+| **Data encryption** | Security configuration review |
+| **12-month retention** | Data lifecycle and retrieval testing |
+| **Small development team** | Operational readiness assessment |
+
+A phased proof of concept would help establish whether the proposed architecture meets these requirements. Any gaps discovered during testing should be addressed before expanding the migration. The final architecture should be approved based on measurable results rather than assumptions.
+
+---
+
+## 8. What I Learned from This Exercise
+
+This role-play changed how I think about designing cloud solutions. Initially, I focused on identifying AWS services that could solve technical problems. However, as the conversation progressed, I realised that choosing the right AWS services was only one part of the responsibility. The more important challenge was understanding what the business actually needed.
+
+My five biggest takeaways were:
+
+1. **Start with requirements, not services.** Understanding traffic patterns, response-time expectations, and financial constraints helps prevent unnecessary architectural complexity.
+2. **Not every workload needs the same processing approach.** Urgent complaints and routine surveys have different requirements, so separating their workflows can improve flexibility.
+3. **Reliability requires more than automatic scaling.** Retries, failure recovery, monitoring, and performance testing are essential parts of a reliable system.
+4. **Cost optimisation must be measurable.** Pay-as-you-go pricing can be beneficial, but architecture decisions should be supported by realistic cost estimates.
+5. **Simplicity matters.** A technically sophisticated architecture is not necessarily the best solution if the development team cannot operate it effectively.
+
+---
+
+## Conclusion
+
+Modernising a monolithic application is not simply about replacing virtual machines with AWS Lambda. It requires balancing scalability, availability, performance, security, operational complexity, and cost.
+
+In this scenario, I proposed a decoupled serverless architecture using Amazon API Gateway, AWS Lambda, Amazon SQS, and Amazon DynamoDB, supported by additional AWS services for monitoring, encryption, and cost management. The solution remains a proposed architecture, not a production-validated implementation. Its success would depend on realistic workload testing, financial analysis, and gradual migration.
+
+Ultimately, my biggest lesson from this Coursera exercise was:
+
+> A good Solutions Architect does not simply recommend technology. They design solutions around business requirements, explain the trade-offs, and validate that those solutions deliver measurable value.
+
+This is a mindset I want to continue developing as I progress in my AWS and cloud engineering journey.
+
+---
+
+**Tags:** `AWS` `Cloud Computing` `Serverless` `Solutions Architecture` `AWS Lambda` `Amazon SQS` `System Design` `Cloud Engineering`
+
+*Note: This article is based on a simulated customer consultation completed as part of an AWS architecture learning exercise, rather than a real production migration.*
