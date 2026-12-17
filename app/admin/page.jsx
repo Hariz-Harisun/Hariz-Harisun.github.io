@@ -820,7 +820,7 @@ export default function AdminPage() {
                             const reader = new FileReader();
                             reader.onload = (event) => {
                               const base64 = event.target.result;
-                              const mdImageSnippet = `\n![Pasted Image](${base64})\n`;
+                              const mdImageSnippet = `\n![Pasted Image](${base64}) data-size="full"\n`;
                               
                               const activeTa = window._activeTextarea;
                               if (activeTa && typeof activeTa.selectionStart === 'number') {
@@ -862,7 +862,7 @@ export default function AdminPage() {
                           }
                         }
                       }}
-                      className="w-full bg-gray-950 border border-gray-800 rounded-lg p-4 font-sans text-sm focus-within:border-indigo-500 text-gray-200 min-h-[400px] overflow-y-auto space-y-3"
+                      className="w-full bg-gray-950 border border-gray-800 rounded-lg p-4 font-sans text-sm focus-within:border-indigo-500 text-gray-200 min-h-[400px] space-y-3"
                     >
                       <p className="text-xs text-gray-500 italic pb-2 border-b border-gray-900">
                         💡 Tip: You can paste images directly (Ctrl+V) anywhere or use &quot;Insert Photo&quot; above. Images display visually below.
@@ -1088,7 +1088,7 @@ export default function AdminPage() {
                       type="button"
                       onClick={() => {
                         if (!pastedImagePreview) return;
-                        const mdImageSnippet = `\n![${imgAltInput || 'Image'}](${pastedImagePreview})\n`;
+                        const mdImageSnippet = `\n![${imgAltInput || 'Image'}](${pastedImagePreview}) data-size="full"\n`;
                         
                         // Insert at active cursor position if tracked, else append
                         const activeTa = window._activeTextarea;
