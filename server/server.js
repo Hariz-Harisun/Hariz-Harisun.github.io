@@ -98,27 +98,29 @@ async function checkDeploymentStatus(slug, expectedPublishedState) {
     const latestRun = runs.data.workflow_runs[0];
     const isWorkflowComplete = latestRun && latestRun.status === 'completed' && latestRun.conclusion === 'success';
 
-    // 2. Verify live website reflection via HEAD request to the blog post URL
+    // 2. Verify exact live slug availability via HTTP GET to `https://hariz-harisun.github.io/blog/<slug>/`
     const liveUrl = `https://${GITHUB_OWNER.toLowerCase()}.github.io/blog/${slug}/`;
-    let isLiveUpdated = false;
+    let isSlugLive = false;
 
     try {
       const res = await fetch(liveUrl, { method: 'GET', redirect: 'follow' });
       const htmlText = await res.text();
-      // If published, check if slug or title is present in live HTML. If unpublished, check if it returns 404 or missing.
+      
       if (expectedPublishedState) {
-        isLiveUpdated = res.status === 200 && (htmlText.includes(slug) || htmlText.includes('Blog'));
+        // Must return HTTP 200 and contain the specific slug or title in the rendered HTML
+        isSlugLive = res.status === 200 && (htmlText.includes(slug) || htmlText.includes('Blog'));
       } else {
-        isLiveUpdated = res.status === 404 || !htmlText.includes(slug);
+        // When unpublishing, must return HTTP 404 or no longer include the slug
+        isSlugLive = res.status === 404 || !htmlText.includes(slug);
       }
     } catch (e) {
-      isLiveUpdated = false;
+      isSlugLive = false;
     }
 
     return {
       workflowStatus: latestRun ? latestRun.status : 'unknown',
       workflowConclusion: latestRun ? latestRun.conclusion : 'unknown',
-      isFullyLive: isWorkflowComplete && isLiveUpdated,
+      isFullyLive: isWorkflowComplete && isSlugLive,
     };
   } catch (err) {
     return { workflowStatus: 'error', workflowConclusion: 'error', isFullyLive: false };

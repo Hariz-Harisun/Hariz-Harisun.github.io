@@ -210,29 +210,29 @@ export default function AdminPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setSuccessMessage(`Post ${action}ed. Verifying live deployment on GitHub Pages...`);
+        setSuccessMessage(`Post ${action}ed. Waiting for GitHub Actions & live slug verification at /blog/${post.slug}/...`);
         
-        // Poll deployment status until GitHub Actions workflow succeeds and live site reflects change
-        let isLive = false;
+        // Poll deployment status until GitHub Actions workflow succeeds AND the slug is live on website
+        let isFullyLive = false;
         let attempts = 0;
-        while (!isLive && attempts < 20) {
+        while (!isFullyLive && attempts < 30) {
           await new Promise(r => setTimeout(r, 6000)); // wait 6 seconds between checks
           attempts++;
           try {
             const statusRes = await fetch(`${apiUrl}/api/v1/blog/${post.slug}/deploy-status?published=${targetPublishedState}`);
             const statusData = await statusRes.json();
             if (statusData.success && statusData.data.isFullyLive) {
-              isLive = true;
+              isFullyLive = true;
             }
           } catch (e) {
             // ignore network glitch during poll
           }
         }
 
-        if (isLive) {
-          setSuccessMessage(`Post successfully updated and verified live on GitHub Pages!`);
+        if (isFullyLive) {
+          setSuccessMessage(`Slug /blog/${post.slug}/ verified live and active on GitHub Pages!`);
         } else {
-          setSuccessMessage(`Post updated in repo. GitHub Pages deployment verification timed out (may take another minute to propagate).`);
+          setSuccessMessage(`Deployment triggered for /blog/${post.slug}/. Verification check timed out — please verify live URL in 1 minute.`);
         }
 
         await fetchPosts();
