@@ -65,9 +65,9 @@ export default async function BlogPost({ params }) {
 
   return (
     <div className="min-h-screen bg-[#141414] text-white">
-      <div className="mx-auto max-w-[1260px] px-5 py-16">
+      <div className="mx-auto max-w-[1400px] px-5 py-16">
         {/* Nav */}
-        <header className="flex items-center justify-between py-8">
+        <header className="flex items-center justify-between py-8 max-w-[1260px] mx-auto">
           <Link href="/" className="text-3xl font-bold tracking-tight" aria-label="Home">
             Hariz<span className="text-amber-400">.</span>
           </Link>
@@ -91,99 +91,112 @@ export default async function BlogPost({ params }) {
           </Link>
         </header>
 
-        <main className="space-y-10 max-w-3xl mx-auto">
-          {/* Back link */}
+        {/* Main Content Layout with Sticky Sidebar TOC */}
+        <div className="max-w-[1260px] mx-auto mb-10">
           <Link
             href="/blog"
             className="inline-flex items-center gap-2 text-white/60 hover:text-amber-400 transition text-sm"
           >
             ← Back to Blog
           </Link>
+        </div>
 
-          {/* Article Header */}
-          <article className="space-y-6">
-            <header className="space-y-4">
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <time dateTime={post.frontmatter.date} className="flex items-center gap-1.5 text-white/50">
-                  <FaCalendar size={14} aria-hidden="true" />
-                  {new Date(post.frontmatter.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
-                </time>
-                <ReadingTime content={post.rawContent} />
-                {post.frontmatter.tags && post.frontmatter.tags.length > 0 && (
-                  <div className="flex items-center gap-2">
-                    <FaTag size={14} className="text-white/40" aria-hidden="true" />
+        <main className="max-w-[1260px] mx-auto lg:grid lg:grid-cols-[1fr_300px] lg:gap-12 items-start relative">
+          
+          {/* Article Left Column */}
+          <div className="max-w-3xl mx-auto lg:mx-0 w-full space-y-10">
+            <article className="space-y-6">
+              <header className="space-y-4">
+                <div className="flex flex-wrap items-center gap-3 text-sm">
+                  <time dateTime={post.frontmatter.date} className="flex items-center gap-1.5 text-white/50">
+                    <FaCalendar size={14} aria-hidden="true" />
+                    {new Date(post.frontmatter.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                  </time>
+                  <ReadingTime content={post.rawContent} />
+                  {post.frontmatter.tags && post.frontmatter.tags.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <FaTag size={14} className="text-white/40" aria-hidden="true" />
+                      {post.frontmatter.tags.map((tag) => (
+                        <Link
+                          key={tag}
+                          href={`/blog?tag=${encodeURIComponent(tag)}`}
+                          className="px-2 py-1 rounded-full bg-white/5 text-white/60 text-xs border border-white/10 hover:border-amber-400/50 hover:text-white transition"
+                        >
+                          {tag}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold leading-tight tracking-tight">{post.frontmatter.title}</h1>
+                <p className="text-lg text-white/70 border-l-4 border-amber-400 pl-4 italic">{post.frontmatter.summary}</p>
+              </header>
+
+              {/* MDX Content */}
+              <div className="prose prose-invert max-w-none text-white/80 leading-8" style={{ '--tw-prose-links-color': '#fbbf24' }}>
+                {post.content}
+              </div>
+
+              {/* Tags */}
+              {post.frontmatter.tags && post.frontmatter.tags.length > 0 && (
+                <footer className="pt-8 border-t border-white/10">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FaTag className="text-white/50" size={16} aria-hidden="true" />
                     {post.frontmatter.tags.map((tag) => (
                       <Link
                         key={tag}
                         href={`/blog?tag=${encodeURIComponent(tag)}`}
-                        className="px-2 py-1 rounded-full bg-white/5 text-white/60 text-xs border border-white/10 hover:border-amber-400/50 hover:text-white transition"
+                        className="px-3 py-1 rounded-full bg-white/5 text-white/70 text-sm border border-white/10 hover:border-amber-400/50 hover:text-white transition"
                       >
                         {tag}
                       </Link>
                     ))}
                   </div>
-                )}
-              </div>
-              <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold leading-tight tracking-tight">{post.frontmatter.title}</h1>
-              <p className="text-lg text-white/70 border-l-4 border-amber-400 pl-4 italic">{post.frontmatter.summary}</p>
-            </header>
+                </footer>
+              )}
 
-            {/* Table of Contents */}
-            <TableOfContents />
-
-            {/* MDX Content */}
-                        <div className="prose prose-invert max-w-none text-white/80 leading-8" style={{ '--tw-prose-links-color': '#fbbf24' }}>
-                          {post.content}
-                        </div>
-
-            {/* Tags */}
-            {post.frontmatter.tags && post.frontmatter.tags.length > 0 && (
-              <footer className="pt-8 border-t border-white/10">
-                <div className="flex flex-wrap items-center gap-2">
-                  <FaTag className="text-white/50" size={16} aria-hidden="true" />
-                  {post.frontmatter.tags.map((tag) => (
-                    <Link
-                      key={tag}
-                      href={`/blog?tag=${encodeURIComponent(tag)}`}
-                      className="px-3 py-1 rounded-full bg-white/5 text-white/70 text-sm border border-white/10 hover:border-amber-400/50 hover:text-white transition"
-                    >
-                      {tag}
+              {/* Navigation */}
+              {(prevPost || nextPost) && (
+                <nav className="flex items-center justify-between pt-8 border-t border-white/10" aria-label="Post navigation">
+                  {prevPost && (
+                    <Link href={`/blog/${prevPost.slug}`} className="flex items-center gap-2 text-white/70 hover:text-amber-400 transition">
+                      <FaArrowUp className="rotate-45 -rotate-90" size={16} />
+                      <span className="text-sm">Previous</span>
+                      <span className="font-medium hidden sm:block">{prevPost.frontmatter.title}</span>
                     </Link>
-                  ))}
-                </div>
-              </footer>
-            )}
+                  )}
+                  {nextPost && (
+                    <Link href={`/blog/${nextPost.slug}`} className="flex items-center gap-2 text-white/70 hover:text-amber-400 transition text-right">
+                      <span className="text-sm">Next</span>
+                      <span className="font-medium hidden sm:block">{nextPost.frontmatter.title}</span>
+                      <FaArrowUp className="rotate-45" size={16} />
+                    </Link>
+                  )}
+                </nav>
+              )}
+            </article>
 
-            {/* Navigation */}
-            {(prevPost || nextPost) && (
-              <nav className="flex items-center justify-between pt-8 border-t border-white/10" aria-label="Post navigation">
-                {prevPost && (
-                  <Link href={`/blog/${prevPost.slug}`} className="flex items-center gap-2 text-white/70 hover:text-amber-400 transition">
-                    <FaArrowUp className="rotate-45 -rotate-90" size={16} />
-                    <span className="text-sm">Previous</span>
-                    <span className="font-medium hidden sm:block">{prevPost.frontmatter.title}</span>
-                  </Link>
-                )}
-                {nextPost && (
-                  <Link href={`/blog/${nextPost.slug}`} className="flex items-center gap-2 text-white/70 hover:text-amber-400 transition text-right">
-                    <span className="text-sm">Next</span>
-                    <span className="font-medium hidden sm:block">{nextPost.frontmatter.title}</span>
-                    <FaArrowUp className="rotate-45" size={16} />
-                  </Link>
-                )}
-              </nav>
-            )}
-          </article>
+            {/* CTA */}
+            <section className="text-center pt-6">
+              <Link
+                href="/contact"
+                className="inline-flex items-center gap-2 rounded-2xl bg-[#2a2a2a] px-8 py-3.5 font-medium transition hover:bg-[#363636]"
+              >
+                Let's discuss this topic <FaArrowUp className="rotate-45" size={16} />
+              </Link>
+            </section>
+          </div>
 
-          {/* CTA */}
-          <section className="text-center">
-            <Link
-              href="/contact"
-              className="inline-flex items-center gap-2 rounded-2xl bg-[#2a2a2a] px-8 py-3.5 font-medium transition hover:bg-[#363636]"
+          {/* Sticky Sidebar Right Column */}
+          <aside className="hidden lg:block relative">
+            <div 
+              id="quarto-margin-sidebar" 
+              className="sidebar margin-sidebar sticky overflow-y-auto pr-2" 
+              style={{ top: '105px', maxHeight: 'calc(100vh - 105px)' }}
             >
-              Let's discuss this topic <FaArrowUp className="rotate-45" size={16} />
-            </Link>
-          </section>
+              <TableOfContents />
+            </div>
+          </aside>
         </main>
 
         {/* Footer */}
