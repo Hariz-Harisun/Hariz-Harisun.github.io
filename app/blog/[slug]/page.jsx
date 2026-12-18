@@ -92,7 +92,7 @@ export default async function BlogPost({ params }) {
         </header>
 
         {/* Main Content Layout with Sticky Sidebar TOC */}
-        <div className="max-w-[1260px] mx-auto mb-10">
+        <div className="mx-auto max-w-6xl mb-8">
           <Link
             href="/blog"
             className="inline-flex items-center gap-2 text-white/60 hover:text-amber-400 transition text-sm"
@@ -101,11 +101,11 @@ export default async function BlogPost({ params }) {
           </Link>
         </div>
 
-        <main className="max-w-[1260px] mx-auto lg:grid lg:grid-cols-[1fr_300px] lg:gap-12 items-start relative">
+        <main className="mx-auto max-w-6xl grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_235px] gap-6 items-start relative">
           
           {/* Article Left Column */}
-          <div className="max-w-3xl mx-auto lg:mx-0 w-full space-y-10">
-            <article className="space-y-6">
+          <article className="min-w-0 space-y-10">
+            <div className="space-y-6">
               <header className="space-y-4">
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                   <time dateTime={post.frontmatter.date} className="flex items-center gap-1.5 text-white/50">
@@ -174,7 +174,7 @@ export default async function BlogPost({ params }) {
                   )}
                 </nav>
               )}
-            </article>
+            </div>
 
             {/* CTA */}
             <section className="text-center pt-6">
@@ -185,18 +185,16 @@ export default async function BlogPost({ params }) {
                 Let's discuss this topic <FaArrowUp className="rotate-45" size={16} />
               </Link>
             </section>
-          </div>
+          </article>
 
           {/* Sticky Sidebar Right Column */}
-          <aside className="hidden lg:block relative">
-            <div 
-              id="quarto-margin-sidebar" 
-              className="sidebar margin-sidebar sticky overflow-y-auto pr-2" 
-              style={{ top: '105px', maxHeight: 'calc(100vh - 105px)' }}
-            >
-              <TableOfContents />
-            </div>
-          </aside>
+          <div
+            id="quarto-margin-sidebar"
+            className="sidebar margin-sidebar hidden lg:block sticky rounded-xl border border-gray-800 bg-gray-900/70 p-4"
+            style={{ top: '105px' }}
+          >
+            <TableOfContents />
+          </div>
         </main>
 
         {/* Footer */}

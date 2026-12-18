@@ -8,7 +8,6 @@ export default function TableOfContents() {
   const [activeId, setActiveId] = useState('');
 
   useEffect(() => {
-    // Find all h2 and h3 elements inside the article content
     const articleElements = document.querySelectorAll('article h2, article h3');
     const items = Array.from(articleElements).map((el) => {
       if (!el.id) {
@@ -49,15 +48,15 @@ export default function TableOfContents() {
   }
 
   return (
-    <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" className="toc-active my-8 p-6 rounded-2xl bg-white/5 border border-white/10 shadow-lg">
-      <h2 id="toc-title" className="text-sm font-bold uppercase tracking-wider text-amber-400 mb-4">
+    <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" className="toc-active text-xs">
+      <div id="toc-title" className="text-[11px] font-semibold uppercase tracking-wider text-amber-400 mb-2.5">
         Table of Contents
-      </h2>
-      <ul className="space-y-2 text-sm">
+      </div>
+      <ul className="space-y-1.5 leading-snug">
         {headings.map((heading) => (
           <li
             key={heading.id}
-            className={`${heading.level === 3 ? 'ml-4' : ''} transition-colors`}
+            className={`${heading.level === 3 ? 'ml-3' : ''} transition-colors`}
           >
             <a
               href={`#${heading.id}`}
@@ -70,7 +69,7 @@ export default function TableOfContents() {
                   setActiveId(heading.id);
                 }
               }}
-              className={`block py-1 transition-colors ${
+              className={`block py-0.5 transition-colors ${
                 activeId === heading.id
                   ? 'text-amber-400 font-semibold'
                   : 'text-white/70 hover:text-white'
@@ -84,3 +83,4 @@ export default function TableOfContents() {
     </nav>
   );
 }
+
