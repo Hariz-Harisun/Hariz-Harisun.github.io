@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { FaArrowUp, FaCalendar, FaTag, FaClock } from 'react-icons/fa';
 import { NAV, NAV_CTA } from '@/data/nav';
 import { getPostBySlug, getAllPosts, getAllTags } from '@/lib/mdx';
+import TableOfContents from './TableOfContents';
 
 export async function generateStaticParams() {
   const posts = await getAllPosts();
@@ -126,6 +127,9 @@ export default async function BlogPost({ params }) {
               <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold leading-tight tracking-tight">{post.frontmatter.title}</h1>
               <p className="text-lg text-white/70 border-l-4 border-amber-400 pl-4 italic">{post.frontmatter.summary}</p>
             </header>
+
+            {/* Table of Contents */}
+            <TableOfContents />
 
             {/* MDX Content */}
                         <div className="prose prose-invert max-w-none text-white/80 leading-8" style={{ '--tw-prose-links-color': '#fbbf24' }}>
