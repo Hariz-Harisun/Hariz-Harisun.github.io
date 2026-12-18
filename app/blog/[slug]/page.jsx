@@ -191,7 +191,7 @@ export default async function BlogPost({ params }) {
           <div
             id="quarto-margin-sidebar"
             className="sidebar margin-sidebar hidden lg:block sticky rounded-xl border border-gray-800 bg-gray-900/70 p-4"
-            style={{ top: '105px' }}
+            style={{ top: '45px' }}
           >
             <TableOfContents />
           </div>
