@@ -163,7 +163,7 @@ export default function AdminPage() {
       slug: formSlug || undefined,
       description: formDescription,
       category: formCategory,
-      tags: formTags.split(',').map(t => t.trim()).filter(Boolean),
+      tags: typeof formTags === 'string' ? formTags.split(',').map(t => t.trim()).filter(Boolean) : (formTags || []),
       coverImage: formCoverImage,
       content: formContent,
       published: shouldPublish !== undefined ? shouldPublish : formPublished
@@ -199,7 +199,7 @@ export default function AdminPage() {
         setError(data.message || 'Failed to save post');
       }
     } catch (err) {
-      setError(err.message || 'Network error while saving');
+      setError(err.message || 'Network error while saving. Ensure API server is running on port 4000.');
     } finally {
       setLoading(false);
     }
