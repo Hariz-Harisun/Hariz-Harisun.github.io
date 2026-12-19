@@ -1,0 +1,43 @@
+---
+title: 'Designing a Scalable AWS Data Lake for Ingestion, Transformation, and Analytics'
+date: '2026-12-19'
+summary: 'How I approached a cloud architecture scenario requiring immutable raw storage, multi-format processing, and self-service analytics on AWS.'
+tags: ["AWS","Data Lake","Amazon S3","AWS Glue","Amazon Kinesis","Amazon Athena","Amazon QuickSight","Data Analytics","Data Ingestion","Data Transformation"]
+category: 'Cloud Computing'
+author: 'Hariz Harisun'
+draft: false
+coverImage: ''
+---
+
+## Introduction
+
+Modern organisations rarely deal with a single shape of data. Transaction logs, application events, CSV exports, documents, and media all arrive at different speeds, yet teams still expect one reliable foundation for reporting and exploration.
+
+In this exercise, I took on the role of a solutions architect designing a scalable, highly available AWS data lake. The core requirements were straightforward: keep raw data untouched, store structured and unstructured assets together, separate raw and processed zones, transform data into analytics-friendly formats, and enable downstream insights.
+
+## Core AWS Services and Their Scope
+
+* **Amazon S3 (Storage Layer):** Acts as the central data lake repository with high durability, availability, and virtually unlimited scale for both structured files (such as CSV and JSON) and unstructured data (such as images, videos, and documents). Using separate buckets or clearly isolated prefixes (`raw/` and `processed/`) preserves original records without modification.
+* **Amazon Kinesis Data Firehose (Streaming Ingestion):** Captures near-real-time streaming events and delivers them reliably into the raw S3 zone without managing ingestion servers.
+* **AWS Glue (Batch Ingestion & ETL):** Extracts batch data from source systems, cleans and transforms datasets, and converts records into columnar analytics formats such as Apache Parquet.
+* **AWS Glue Data Catalog (Metadata & Discovery):** Maintains schemas, partitions, and table definitions so analysts and query engines can locate datasets consistently across zones.
+* **Amazon Athena (Serverless SQL Analytics):** Queries processed S3 data directly with standard SQL, avoiding infrastructure overhead for ad-hoc exploration.
+* **Amazon QuickSight (BI & Visualisation):** Turns curated query results and datasets into dashboards and reports for stakeholders.
+
+## End-to-End Architecture Flow
+
+Data enters the architecture through two complementary paths so teams do not have to force every workload into the same pipeline. Continuous telemetry and event streams land in the raw S3 zone via Amazon Kinesis Data Firehose, while scheduled extracts and file drops are orchestrated through AWS Glue. In both cases, the raw zone remains append-only and unmodified, giving the customer an auditable source of truth for reprocessing or compliance.
+
+From there, AWS Glue jobs read from the raw prefix, apply schema validation, deduplication, and type casting, and write optimised outputs—typically Apache Parquet with partitioning—into the processed S3 bucket or prefix. Updating the AWS Glue Data Catalog keeps table metadata aligned with each transformation run.
+
+Once curated, Amazon Athena reads directly from the processed zone, taking advantage of columnar pruning and partitioning to keep queries fast and cost-predictable. Amazon QuickSight then connects to those datasets to surface operational trends and executive KPIs.
+
+## Trade-Offs and Operational Guardrails
+
+* **Bucket vs. prefix isolation:** Separate buckets offer stronger IAM and replication boundaries for strict governance, while prefixes simplify cross-zone lifecycle policies—pick based on compliance requirements.
+* **Schema evolution:** Enforce explicit Glue crawlers or schema contracts before writing Parquet so upstream changes do not break Athena queries.
+* **Cost and lifecycle hygiene:** Pair S3 lifecycle rules (for archiving aging raw objects) with partitioning keys so scan volume stays controlled.
+
+## Conclusion
+
+Combining Amazon S3, Amazon Kinesis Data Firehose, AWS Glue, Amazon Athena, and Amazon QuickSight delivers a decoupled data lake that respects raw immutability while making processed data ready for analytics. Each service stays focused on its own boundary.. ingestion, storage, transformation, metadata, querying, or visualisation-keeping the architecture adaptable as data volumes grow.
