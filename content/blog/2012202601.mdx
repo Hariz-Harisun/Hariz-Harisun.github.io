@@ -1,6 +1,7 @@
 ---
 title: 'Designing a Scalable AWS Data Lake for Ingestion, Transformation, and Analytics'
 date: '2026-12-19'
+updatedAt: '2026-12-20'
 summary: 'How I approached a cloud architecture scenario requiring immutable raw storage, multi-format processing, and self-service analytics on AWS.'
 tags: ["AWS","Data Lake","Amazon S3","AWS Glue","Amazon Kinesis","Amazon Athena","Amazon QuickSight","Data Analytics","Data Ingestion","Data Transformation"]
 category: 'Cloud Computing'
@@ -9,9 +10,10 @@ draft: false
 coverImage: ''
 ---
 
+
 ## Introduction
 
-Modern organisations rarely deal with a single shape of data. Transaction logs, application events, CSV exports, documents, and media all arrive at different speeds, yet teams still expect one reliable foundation for reporting and exploration.
+While working through the Architecting Solutions on AWS course, I came across a cloud architecture scenario that mirrors what many engineering teams face today: modern organisations rarely deal with a single shape of data. Transaction logs, application events, CSV exports, documents, and media all arrive at different speeds, yet teams still expect one reliable foundation for reporting and exploration.
 
 In this exercise, I took on the role of a solutions architect designing a scalable, highly available AWS data lake. The core requirements were straightforward: keep raw data untouched, store structured and unstructured assets together, separate raw and processed zones, transform data into analytics-friendly formats, and enable downstream insights.
 
@@ -41,3 +43,4 @@ Once curated, Amazon Athena reads directly from the processed zone, taking advan
 ## Conclusion
 
 Combining Amazon S3, Amazon Kinesis Data Firehose, AWS Glue, Amazon Athena, and Amazon QuickSight delivers a decoupled data lake that respects raw immutability while making processed data ready for analytics. Each service stays focused on its own boundary.. ingestion, storage, transformation, metadata, querying, or visualisation-keeping the architecture adaptable as data volumes grow.
+
