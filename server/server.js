@@ -274,11 +274,11 @@ ${content}
 // PUT /api/v1/blog/:slug - Update a blog post
 app.put('/api/v1/blog/:slug', authenticate, async (req, res) => {
   try {
-    const { slug } = req.params;
-    const { title, description, content, tags, category, author, published, coverImage } = req.body;
-    const filePath = `content/blog/${slug}.mdx`;
+    const { slug: oldSlug } = req.params;
+    const { title, description, content, tags, category, author, published, coverImage, slug: requestedSlug } = req.body;
+    const oldFilePath = `content/blog/${oldSlug}.mdx`;
 
-    const existing = await getFileDetails(filePath);
+    const existing = await getFileDetails(oldFilePath);
     if (!existing.sha) {
       return res.status(404).json({ success: false, message: 'Blog post not found' });
     }
@@ -286,9 +286,23 @@ app.put('/api/v1/blog/:slug', authenticate, async (req, res) => {
     const { data: oldFrontmatter } = matter(existing.content);
     const currentDate = new Date().toISOString().split('T')[0];
     const isPublished = published !== undefined ? published : !oldFrontmatter.draft;
+    const postTitle = title || oldFrontmatter.title || oldSlug;
+
+    const newSlug = requestedSlug 
+      ? slugify(requestedSlug, { lower: true, strict: true }) 
+      : (title ? slugify(title, { lower: true, strict: true }) : oldSlug);
+
+    const newFilePath = `content/blog/${newSlug}.mdx`;
+
+    if (newSlug !== oldSlug) {
+      const existingNew = await getFileDetails(newFilePath);
+      if (existingNew.sha) {
+        return res.status(409).json({ success: false, message: 'Blog post with this new slug already exists' });
+      }
+    }
 
     const fileMarkdown = `---
-title: '${(title || oldFrontmatter.title || slug).replace(/'/g, "\\'")}'
+title: '${postTitle.replace(/'/g, "\\'")}'
 date: '${oldFrontmatter.date || currentDate}'
 updatedAt: '${currentDate}'
 summary: '${(description !== undefined ? description : oldFrontmatter.summary || '').replace(/'/g, "\\'")}'
@@ -302,18 +316,31 @@ coverImage: '${coverImage !== undefined ? coverImage : oldFrontmatter.coverImage
 ${content !== undefined ? content : matter(existing.content).content}
 `;
 
-    await commitFileToGitHub({
-      path: filePath,
-      content: fileMarkdown,
-      message: `fix(blog): update blog post '${slug}'`,
-      sha: existing.sha,
-    });
+    if (newSlug !== oldSlug) {
+      await commitFileToGitHub({
+        path: newFilePath,
+        content: fileMarkdown,
+        message: `feat(blog): rename/update blog post from '${oldSlug}' to '${newSlug}'`,
+      });
+      await deleteFileFromGitHub({
+        path: oldFilePath,
+        message: `chore(blog): remove old slug file '${oldSlug}'`,
+        sha: existing.sha,
+      });
+    } else {
+      await commitFileToGitHub({
+        path: oldFilePath,
+        content: fileMarkdown,
+        message: `fix(blog): update blog post '${oldSlug}'`,
+        sha: existing.sha,
+      });
+    }
 
     res.json({
       success: true,
       message: 'Blog post updated successfully. GitHub deployment triggered.',
       data: {
-        slug,
+        slug: newSlug,
         status: isPublished ? 'published' : 'draft',
       },
     });
