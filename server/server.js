@@ -5,6 +5,8 @@ import dotenv from 'dotenv';
 import { Octokit } from '@octokit/rest';
 import matter from 'gray-matter';
 import slugify from 'slugify';
+import fs from 'fs';
+import path from 'path';
 
 dotenv.config();
 
@@ -36,31 +38,21 @@ const authenticate = (req, res, next) => {
   next();
 };
 
-// Helper: Get all posts from GitHub repository
+// Helper: Get all posts from local content/blog directory (in sync with Next.js blog)
 async function fetchAllPostsFromGitHub() {
   try {
-    const { data } = await octokit.repos.getContent({
-      owner: GITHUB_OWNER,
-      repo: GITHUB_REPO,
-      path: 'content/blog',
-      ref: GITHUB_BRANCH,
-    });
-
-    if (!Array.isArray(data)) return [];
-
+    const postsDirectory = path.join(process.cwd(), 'content/blog');
+    if (!fs.existsSync(postsDirectory)) {
+      return [];
+    }
+    const files = fs.readdirSync(postsDirectory);
     const posts = [];
-    for (const file of data) {
-      if (file.name.endsWith('.mdx') || file.name.endsWith('.md')) {
-        const fileContentRes = await octokit.repos.getContent({
-          owner: GITHUB_OWNER,
-          repo: GITHUB_REPO,
-          path: file.path,
-          ref: GITHUB_BRANCH,
-        });
-
-        const rawContent = Buffer.from(fileContentRes.data.content, 'base64').toString('utf8');
+    for (const file of files) {
+      if (file.endsWith('.mdx') || file.endsWith('.md')) {
+        const fullPath = path.join(postsDirectory, file);
+        const rawContent = fs.readFileSync(fullPath, 'utf8');
         const { data: frontmatter, content } = matter(rawContent);
-        const slug = file.name.replace(/\.(mdx|md)$/, '');
+        const slug = file.replace(/\.(mdx|md)$/, '');
 
         posts.push({
           slug,
@@ -78,9 +70,9 @@ async function fetchAllPostsFromGitHub() {
         });
       }
     }
-    return posts;
+    return posts.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
   } catch (err) {
-    console.error('Error fetching posts from GitHub:', err.message);
+    console.error('Error fetching local posts:', err.message);
     return [];
   }
 }
@@ -127,28 +119,70 @@ async function checkDeploymentStatus(slug, expectedPublishedState) {
   }
 }
 
-// Helper: Commit file to GitHub
-async function commitFileToGitHub({ path, content, message, sha }) {
+// Helper: Commit file to GitHub and sync locally
+async function commitFileToGitHub({ path: filePath, content, message, sha }) {
+  const fullPath = path.join(process.cwd(), filePath);
+  const dir = path.dirname(fullPath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  fs.writeFileSync(fullPath, content, 'utf8');
+
   const params = {
     owner: GITHUB_OWNER,
     repo: GITHUB_REPO,
-    path,
+    path: filePath,
     message,
     content: Buffer.from(content).toString('base64'),
     branch: GITHUB_BRANCH,
   };
   if (sha) {
     params.sha = sha;
+  } else {
+    try {
+      const existing = await octokit.repos.getContent({
+        owner: GITHUB_OWNER,
+        repo: GITHUB_REPO,
+        path: filePath,
+        ref: GITHUB_BRANCH,
+      });
+      if (existing.data && existing.data.sha) {
+        params.sha = existing.data.sha;
+      }
+    } catch (e) {}
   }
   return await octokit.repos.createOrUpdateFileContents(params);
 }
 
-// Helper: Delete file from GitHub
-async function deleteFileFromGitHub({ path, message, sha }) {
+// Helper: Delete file from GitHub and sync locally
+async function deleteFileFromGitHub({ path: filePath, message, sha }) {
+  const fullPath = path.join(process.cwd(), filePath);
+  if (fs.existsSync(fullPath)) {
+    fs.unlinkSync(fullPath);
+  }
+
+  if (!sha) {
+    try {
+      const existing = await octokit.repos.getContent({
+        owner: GITHUB_OWNER,
+        repo: GITHUB_REPO,
+        path: filePath,
+        ref: GITHUB_BRANCH,
+      });
+      if (existing.data && existing.data.sha) {
+        sha = existing.data.sha;
+      }
+    } catch (e) {}
+  }
+
+  if (!sha) {
+    return { success: true };
+  }
+
   return await octokit.repos.deleteFile({
     owner: GITHUB_OWNER,
     repo: GITHUB_REPO,
-    path,
+    path: filePath,
     message,
     sha,
     branch: GITHUB_BRANCH,
@@ -156,12 +190,28 @@ async function deleteFileFromGitHub({ path, message, sha }) {
 }
 
 // Helper: Get file SHA and content
-async function getFileDetails(path) {
+async function getFileDetails(filePath) {
   try {
+    const fullPath = path.join(process.cwd(), filePath);
+    if (fs.existsSync(fullPath)) {
+      const content = fs.readFileSync(fullPath, 'utf8');
+      let sha = null;
+      try {
+        const { data } = await octokit.repos.getContent({
+          owner: GITHUB_OWNER,
+          repo: GITHUB_REPO,
+          path: filePath,
+          ref: GITHUB_BRANCH,
+        });
+        sha = data.sha;
+      } catch (e) {}
+      return { sha, content };
+    }
+
     const { data } = await octokit.repos.getContent({
       owner: GITHUB_OWNER,
       repo: GITHUB_REPO,
-      path,
+      path: filePath,
       ref: GITHUB_BRANCH,
     });
     return {
