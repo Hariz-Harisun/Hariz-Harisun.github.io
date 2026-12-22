@@ -1,0 +1,239 @@
+---
+title: 'AWS Multi-Account Architecture: Security, Governance, and Automation'
+date: '2026-12-22'
+summary: 'Designing a solution following account governance and management best practices'
+tags: ["AWS","Cloud Computing","Solutions Architecture","AWS Organizations","IAM","Cloud Security"]
+category: 'organisational'
+author: 'Hariz Harisun'
+draft: false
+coverImage: ''
+---
+
+## Introduction
+
+Recently, while taking the *Architecting Solutions on AWS* course on Coursera, I completed an AI-guided learning activity called *Reflecting on AWS Multi-Account Architecture Decisions*.
+
+The exercise focused on how organisations can design and manage multiple AWS accounts while maintaining security, governance, and operational efficiency.
+
+As someone exploring Cloud Engineering and Solutions Architecture, I found this activity interesting because it challenged me to think beyond individual AWS services.
+
+Instead, I had to consider how an organisation should structure its AWS environment as it grows.
+
+Here are some of the key things I learned.
+
+---
+
+## 1. Why Use Multiple AWS Accounts?
+
+The first question was straightforward:
+
+> Why would an organisation choose multiple AWS accounts instead of using a single account?
+
+Initially, using one account might seem easier. However, as an organisation grows, managing everything within a single account can become complicated.
+
+For example, imagine a company with three departments:
+
+* Finance
+* Engineering
+* Human Resources
+
+Each department has different applications, data, and security requirements.
+
+If everything operates within one AWS account, managing permissions and separating workloads becomes increasingly difficult.
+
+This is where a multi-account architecture becomes useful.
+
+### Key Benefits
+
+| Benefit | Description |
+| :--- | :--- |
+| Security Isolation | Separate sensitive workloads |
+| Cost Management | Track spending by account |
+| Access Control | Apply department-specific permissions |
+| Governance | Enforce consistent security policies |
+| Operational Efficiency | Manage environments independently |
+
+One important lesson I learned is that AWS accounts are not just billing containers. They also provide security and workload isolation boundaries.
+
+---
+
+## 2. Organising Accounts Using AWS Organizations
+
+The next part of the exercise focused on account organisation.
+
+AWS Organizations allows businesses to centrally manage multiple AWS accounts.
+
+It also supports Organizational Units (OUs), which group accounts according to organisational or security requirements.
+
+For example, I proposed the following structure:
+
+| Organizational Unit | Purpose |
+| :--- | :--- |
+| Security OU | Security monitoring and auditing |
+| Infrastructure OU | Shared networking and services |
+| Finance OU | Finance workloads |
+| Engineering OU | Development and application workloads |
+| HR OU | Human resources applications |
+
+Each department could have separate production and non-production accounts where necessary.
+
+The organisation could then apply Service Control Policies (SCPs) to establish security restrictions.
+
+However, something important to remember is that SCPs do not grant permissions.
+
+Instead, they define the maximum permissions available to identities within affected member accounts.
+
+This allows teams to work independently while maintaining centralised governance.
+
+---
+
+## 3. Understanding IAM Roles and Cross-Account Access
+
+Another scenario involved developers who needed access to a staging environment but should not have permission to modify production resources.
+
+This was a useful example of implementing the principle of least privilege.
+
+My proposed solution involved:
+
+* Using AWS IAM Identity Center to manage workforce access.
+* Creating permission sets for developers.
+* Granting access only to the staging account.
+* Restricting access to production.
+* Using dedicated IAM roles for automated deployments.
+
+For example, a developer might need permission to deploy an AWS Lambda function in staging.
+
+However, that does not mean the developer should automatically receive the same permission in production.
+
+Production deployments could instead be performed through an approved CI/CD pipeline using a dedicated deployment role.
+
+### What I Learned
+
+IAM roles contain two important components:
+
+* **Trust Policy:** Defines who can assume the role.
+* **Permissions Policy:** Defines what actions the role can perform.
+
+Both are important when implementing secure cross-account access.
+
+---
+
+## 4. Scaling Governance Through Automation
+
+The exercise then introduced another challenge.
+
+Imagine the organisation grows to 50 developers and dozens of microservices.
+
+Manually creating accounts, assigning permissions, and configuring security policies would become inefficient.
+
+To address this, I proposed using several AWS governance tools.
+
+### AWS Control Tower
+AWS Control Tower helps establish and govern a multi-account AWS environment. It can also streamline account provisioning through Account Factory.
+
+### Infrastructure as Code
+Tools such as AWS CloudFormation or Terraform can automate the creation of IAM roles, policies, and infrastructure configurations.
+
+### IAM Identity Center
+Instead of assigning permissions individually, administrators can manage access through groups.
+
+### AWS Config and CloudTrail
+These services help track resource configurations and AWS API activity.
+
+The biggest takeaway was that governance should become more automated as an organisation grows, rather than more dependent on manual administration.
+
+---
+
+## 5. Applying Multi-Account Architecture to a Fintech Scenario
+
+One of the more interesting questions involved a fictional fintech startup.
+
+The company needed to comply with the Payment Card Industry Data Security Standard (PCI DSS) while allowing developers to release application updates efficiently.
+
+For this scenario, I recommended separating regulated production workloads from development environments.
+
+A possible structure would include:
+
+* Dedicated PCI production accounts
+* Separate development and staging accounts
+* Centralised security and logging accounts
+* A dedicated CI/CD deployment environment
+
+Developers would work with synthetic test data rather than actual cardholder information.
+
+Production deployments would use tightly controlled IAM roles, temporary credentials, and approval processes.
+
+I also recommended AWS KMS for encryption and AWS Security Hub for centralised security findings.
+
+An important distinction is that using multiple accounts does not automatically make an organisation PCI DSS compliant.
+
+Compliance still requires appropriate technical controls, documentation, monitoring, and formal validation.
+
+---
+
+## 6. Automating Security Compliance
+
+The final scenario involved identifying and fixing a non-compliant AWS resource.
+
+For example, imagine an Amazon S3 bucket does not meet the organisation's required encryption policy.
+
+How could we automatically identify and correct the problem?
+
+My proposed approach was:
+
+### 1. Detection
+Use AWS Config rules to continuously evaluate resources against defined security requirements.
+
+### 2. Centralised Monitoring
+Use AWS Security Hub to consolidate security findings across accounts.
+
+### 3. Automatic Remediation
+Use AWS Config automatic remediation with AWS Systems Manager Automation to correct supported misconfigurations.
+
+### 4. Prevention
+Use SCPs, resource policies, and Infrastructure as Code templates to enforce preventive controls.
+
+### 5. Auditing
+Use AWS CloudTrail to record relevant AWS API activity and support investigations.
+
+One detail worth remembering is that Amazon S3 already encrypts new objects using SSE-S3 by default.
+
+Therefore, a more realistic compliance example would involve a bucket that fails to meet an organisation's requirement for SSE-KMS encryption.
+
+Ultimately, the goal is to create a continuous security process:
+
+> **Detect → Remediate → Prevent → Verify → Audit**
+
+---
+
+I'd be suggestion to learn more advanced AWS architecture patterns, particularly:
+
+* Hybrid connectivity across multiple AWS accounts
+* Multi-Region architectures
+* Global resource sharing
+* More complex enterprise networking
+
+Although the feedback was positive, I see these as areas where I still need to develop more practical knowledge.
+
+For example, I would like to explore how AWS Transit Gateway and AWS Resource Access Manager (RAM) work together when connecting multiple VPCs across different AWS accounts.
+
+Understanding these services would help me build a clearer picture of enterprise-scale AWS networking.
+
+---
+
+## Conclusion
+
+The multi-account architecture is an important part of AWS Solutions Architecture.
+
+Previously, I mainly thought about AWS accounts as separate environments for development, staging, and production.
+
+After completing the exercise, I gained a better understanding of how account separation also supports:
+
+* Security isolation
+* Centralised governance
+* Cross-account access
+* Cost visibility
+* Compliance management
+* Operational automation
+
+My biggest takeaway is that a well-designed AWS multi-account strategy should give teams the flexibility to work independently without sacrificing security and organisational control.
